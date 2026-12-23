@@ -1,0 +1,241 @@
+import { NextResponse } from "next/server";
+import {
+  getQfConfig,
+  QfApiError,
+  QfConfigError,
+  qfFetchJson,
+} from "@/lib/quran-foundation";
+
+interface QfSearchTranslation {
+  text?: string;
+  resource_id?: number;
+  name?: string;
+}
+
+interface QfSearchResultItem {
+  verse_key: string;
+  verse_id?: number;
+  text?: string;
+  highlighted?: string | null;
+  translations?: QfSearchTranslation[];
+}
+
+interface QfSearchResponse {
+  search?: {
+    query?: string;
+    total_results?: number;
+    current_page?: number;
+    total_pages?: number;
+    results?: QfSearchResultItem[];
+  };
+}
+
+function sanitizeArabic(raw: string): string {
+  return raw.replace(/[\uE000-\uF8FF\u06DD]/g, "").replace(/\s+/g, " ").trim();
+}
+
+function stripTags(raw: string): string {
+  return raw
+    .replace(/<[^>]+>/g, "")
+    .replace(/&nbsp;/g, " ")
+    .replace(/&amp;/g, "&")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/**
+ * Safely extracts matched highlight tokens from QF's <em>...</em> markup
+ * without ever passing raw HTML to the client.
+ */
+function extractHighlightTokens(rawHtml: string): string[] {
+  const tokens: string[] = [];
+  const regex = /<em[^>]*>([\s\S]*?)<\/em>/gi;
+  let match: RegExpExecArray | null = regex.exec(rawHtml);
+  while (match !== null) {
+    const clean = stripTags(match[1]);
+    if (clean.length >= 2) {
+      tokens.push(clean);
+    }
+    match = regex.exec(rawHtml);
+  }
+  return Array.from(new Set(tokens)).slice(0, 8);
+}
+
+export async function GET(request: Request) {
+  const url = new URL(request.url);
+  const rawQ = (url.searchParams.get("q") ?? "").trim();
+  const rawLang = (url.searchParams.get("lang") ?? "en").toLowerCase();
+  const language = rawLang === "ur" ? "ur" : "en";
+  const page = Math.min(
+    10,
+    Math.max(1, Number.parseInt(url.searchParams.get("page") ?? "1", 10) || 1)
+  );
+  const size = Math.min(
+    20,
+    Math.max(1, Number.parseInt(url.searchParams.get("size") ?? "12", 10) || 12)
+  );
+
+  const { env, isConfigured } = getQfConfig();
+
+  // Gently return empty payload for empty or 1-character queries (no harsh 400 flash)
+  if (rawQ.length < 2) {
+    return NextResponse.json({
+      configured: isConfigured,
+      environment: env,
+      queryUsed: rawQ,
+      page,
+      totalResults: 0,
+      totalPages: 0,
+      source: "quran-foundation",
+      restrictedByPrelive: env === "prelive",
+      results: [],
+    });
+  }
+
+  if (rawQ.length > 120) {
+    return NextResponse.json(
+      {
+        configured: isConfigured,
+        environment: env,
+        queryUsed: rawQ.slice(0, 120),
+        page: 1,
+        totalResults: 0,
+        totalPages: 0,
+        source: "quran-foundation",
+        restrictedByPrelive: env === "prelive",
+        results: [],
+        error: "Search query is too long (maximum 120 characters).",
+      },
+      { status: 400 }
+    );
+  }
+
+  if (!isConfigured) {
+    return NextResponse.json(
+      {
+        configured: false,
+        environment: env,
+        queryUsed: rawQ,
+        page: 1,
+        totalResults: 0,
+        totalPages: 0,
+        source: "unconfigured",
+        restrictedByPrelive: env === "prelive",
+        results: [],
+        error: "Quran Foundation API credentials not configured.",
+      },
+      { status: 503 }
+    );
+  }
+
+  try {
+    const endpoint = `/search?q=${encodeURIComponent(rawQ)}&size=${size}&page=${page}&language=${language}`;
+    const { data } = await qfFetchJson<QfSearchResponse>(endpoint, {
+      ttlMs: 5 * 60 * 1000,
+    });
+
+    const rawResults = data.search?.results ?? [];
+    const results = rawResults
+      .map((item) => {
+        const [sStr, aStr] = (item.verse_key ?? "").split(":");
+        const surahId = Number.parseInt(sStr ?? "0", 10);
+        const ayahNumber = Number.parseInt(aStr ?? "0", 10);
+        const rawSnippetHtml = item.translations?.[0]?.text ?? item.highlighted ?? "";
+        const highlightTokens = extractHighlightTokens(rawSnippetHtml);
+        return {
+          verseKey: item.verse_key,
+          surahId,
+          ayahNumber,
+          arabic: sanitizeArabic(item.text ?? ""),
+          snippet: stripTags(rawSnippetHtml),
+          highlightTokens,
+        };
+      })
+      .filter((r) => r.surahId >= 1 && r.ayahNumber >= 1);
+
+    const totalResults = data.search?.total_results ?? results.length;
+    const totalPages = data.search?.total_pages ?? (results.length > 0 ? page : 0);
+
+    return NextResponse.json(
+      {
+        configured: true,
+        environment: env,
+        queryUsed: rawQ,
+        page: data.search?.current_page ?? page,
+        totalResults,
+        totalPages,
+        source: "quran-foundation",
+        restrictedByPrelive: env === "prelive",
+        results,
+        ...(env === "prelive"
+          ? {
+              preliveNote:
+                "Prelive search scope is limited to Surahs 1–2 — full 114-Surah search activates with Production keys.",
+            }
+          : {}),
+      },
+      {
+        headers: {
+          "Cache-Control": "public, s-maxage=300, stale-while-revalidate=60",
+        },
+      }
+    );
+  } catch (err) {
+    if (err instanceof QfConfigError) {
+      return NextResponse.json(
+        {
+          configured: false,
+          environment: env,
+          queryUsed: rawQ,
+          page,
+          totalResults: 0,
+          totalPages: 0,
+          source: "unconfigured",
+          restrictedByPrelive: env === "prelive",
+          results: [],
+          error: err.message,
+        },
+        { status: 503 }
+      );
+    }
+    if (err instanceof QfApiError) {
+      const status = err.status >= 400 && err.status < 600 ? err.status : 502;
+      return NextResponse.json(
+        {
+          configured: true,
+          environment: env,
+          queryUsed: rawQ,
+          page,
+          totalResults: 0,
+          totalPages: 0,
+          source: "quran-foundation",
+          restrictedByPrelive: env === "prelive",
+          results: [],
+          error:
+            env === "prelive" && (err.status === 403 || err.status === 404)
+              ? "Prelive search scope is limited to Surahs 1–2 — full 114-Surah search activates with Production keys."
+              : err.message,
+          diagnostic: err.toSafePayload(),
+        },
+        { status }
+      );
+    }
+    return NextResponse.json(
+      {
+        configured: true,
+        environment: env,
+        queryUsed: rawQ,
+        page,
+        totalResults: 0,
+        totalPages: 0,
+        source: "quran-foundation",
+        restrictedByPrelive: env === "prelive",
+        results: [],
+        error: "Unexpected error searching Quran Foundation.",
+      },
+      { status: 500 }
+    );
+  }
+}

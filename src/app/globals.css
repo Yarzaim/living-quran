@@ -1,0 +1,177 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: dark;
+  --surface: #0b0e15;
+  --surface-elevated: rgba(17, 19, 24, 0.92);
+  --surface-sheet: rgba(19, 21, 27, 0.96);
+  --surface-header: rgba(11, 14, 21, 0.84);
+  --ink: #f5efe2;
+  --ink-muted: rgba(255, 255, 255, 0.55);
+  --hairline: rgba(255, 255, 255, 0.1);
+  --accent: #e3c27a;
+  --dot-inactive: rgba(255, 255, 255, 0.14);
+  --tab-active-bg: rgba(227, 194, 122, 0.16);
+  --tab-active-border: rgba(227, 194, 122, 0.45);
+  --handle: rgba(255, 255, 255, 0.24);
+  --track-bg: rgba(255, 255, 255, 0.12);
+  --bismillah-rule: rgba(227, 194, 122, 0.34);
+  --bismillah-glow: rgba(227, 194, 122, 0.11);
+  --bismillah-glow-active: rgba(227, 194, 122, 0.2);
+}
+
+html,
+body {
+  background-color: #07080b;
+  color: #f5f2eb;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Makki era desert-dusk atmospheric backdrop */
+.makki-atmosphere {
+  background:
+    radial-gradient(
+      90% 42% at 62% 98%,
+      rgba(196, 138, 62, 0.1) 0%,
+      rgba(143, 94, 42, 0.045) 44%,
+      rgba(11, 13, 18, 0) 76%
+    ),
+    radial-gradient(
+      85% 42% at 20% 8%,
+      rgba(36, 48, 72, 0.34) 0%,
+      rgba(11, 13, 18, 0) 72%
+    ),
+    linear-gradient(180deg, #0d111a 0%, #0b0e15 58%, #0d0f15 100%);
+}
+
+/* Madani era calm emerald-tinted obsidian atmospheric backdrop */
+.madani-atmosphere {
+  background:
+    radial-gradient(
+      95% 48% at 60% 96%,
+      rgba(54, 132, 102, 0.2) 0%,
+      rgba(34, 88, 68, 0.1) 44%,
+      rgba(11, 13, 18, 0) 78%
+    ),
+    radial-gradient(
+      85% 42% at 22% 8%,
+      rgba(26, 56, 58, 0.36) 0%,
+      rgba(11, 13, 18, 0) 72%
+    ),
+    linear-gradient(180deg, #0b1214 0%, #0b0f13 54%, #0f1412 100%);
+}
+
+/* Pure Obsidian theme (zero ambient color tint) */
+.obsidian-atmosphere {
+  background: #08090c;
+}
+
+/* Warm Parchment (Light) theme */
+.parchment-atmosphere {
+  color-scheme: light;
+  --surface: #f5ede0;
+  --surface-elevated: rgba(246, 239, 227, 0.95);
+  --surface-sheet: rgba(250, 244, 234, 0.97);
+  --surface-header: rgba(247, 241, 231, 0.9);
+  --ink: #231c14;
+  --ink-muted: rgba(58, 44, 28, 0.62);
+  --hairline: rgba(88, 66, 36, 0.16);
+  --accent: #7c5618;
+  --dot-inactive: rgba(35, 28, 20, 0.18);
+  --tab-active-bg: rgba(124, 86, 24, 0.14);
+  --tab-active-border: rgba(124, 86, 24, 0.48);
+  --handle: rgba(58, 44, 28, 0.28);
+  --track-bg: rgba(88, 66, 36, 0.16);
+  --bismillah-rule: rgba(124, 86, 24, 0.32);
+  --bismillah-glow: rgba(176, 128, 48, 0.085);
+  --bismillah-glow-active: rgba(176, 128, 48, 0.15);
+  background:
+    radial-gradient(
+      95% 48% at 62% 96%,
+      rgba(202, 162, 92, 0.16) 0%,
+      rgba(244, 236, 224, 0) 76%
+    ),
+    linear-gradient(180deg, #f7f1e7 0%, #f3eadb 55%, #efe3cf 100%);
+  color: #1f1a14;
+}
+
+.parchment-atmosphere .ayah-active-glow {
+  color: #6b4914;
+  text-shadow: 0 1px 0 rgba(255, 250, 240, 0.8);
+}
+
+.parchment-atmosphere [class*="text-white"],
+.parchment-atmosphere [class*="text-[#F"] {
+  color: #262019;
+}
+
+.parchment-atmosphere [class*="text-gold-200"],
+.parchment-atmosphere [class*="text-gold-300"],
+.parchment-atmosphere [class*="text-gold-100"] {
+  color: #7c5618;
+}
+
+.parchment-atmosphere [class*="bg-white/"],
+.parchment-atmosphere [class*="bg-[#1"] {
+  background-color: rgba(255, 250, 242, 0.82);
+}
+
+.parchment-atmosphere [class*="border-white/"] {
+  border-color: rgba(88, 66, 36, 0.16);
+}
+
+.parchment-atmosphere footer {
+  background: linear-gradient(180deg, rgba(243, 234, 219, 0) 0%, rgba(239, 227, 207, 0.96) 28%);
+}
+
+/* Ambient desktop outer stage */
+.desktop-stage {
+  background:
+    radial-gradient(
+      60% 50% at 50% 40%,
+      rgba(198, 152, 82, 0.1) 0%,
+      rgba(11, 13, 18, 0) 70%
+    ),
+    #07080b;
+}
+
+/* Luxury warm champagne gold primary button */
+.gold-cta {
+  background: linear-gradient(180deg, #f1d392 0%, #deb566 100%);
+  color: #19130a;
+  box-shadow:
+    0 10px 30px rgba(222, 181, 102, 0.22),
+    inset 0 1px 0 rgba(255, 250, 238, 0.55);
+}
+
+.gold-cta:hover {
+  background: linear-gradient(180deg, #f6dca3 0%, #e5be72 100%);
+}
+
+/* Active ayah warm white/gold luminous text */
+.ayah-active-glow {
+  color: #f3d293;
+  text-shadow:
+    0 0 28px rgba(235, 200, 130, 0.34),
+    0 2px 14px rgba(0, 0, 0, 0.45);
+}
+
+/* Nastaliq Urdu safe typography: generous line-height & overflow visible */
+.urdu-nastaliq {
+  font-family: var(--font-noto-nastaliq), serif;
+  line-height: 2.35;
+  overflow: visible;
+}
+
+/* Hide scrollbars cleanly in lyrics reader */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}

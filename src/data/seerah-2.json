@@ -1,0 +1,356 @@
+{
+  "id": 2,
+  "slug": "al-baqarah",
+  "eraTheme": "madani",
+  "title": {
+    "en": "Surah Al-Baqarah",
+    "roman": "Surah Al-Baqarah",
+    "ur": "سورۃ البقرہ"
+  },
+  "arabicName": "سورة البقرة",
+  "ayahCount": 286,
+  "headerEraSubtitle": {
+    "en": "Early Madinah · 286 Ayahs",
+    "roman": "Ibtidai Madinah · 286 Ayat",
+    "ur": "ابتدائی مدینہ · ۲۸۶ آیات"
+  },
+  "romanUrduLocal": {},
+  "passageDigests": [
+    {
+      "id": "baqarah-1-5",
+      "startAyah": 1,
+      "endAyah": 5,
+      "title": {
+        "en": "Who Receives Guidance",
+        "roman": "Hidayat Kin Logon Ko Milti Hai",
+        "ur": "ہدایت کن لوگوں کو ملتی ہے"
+      },
+      "moodSetting": {
+        "en": "Immediately after Al-Fatihah asks 'Guide us', Surah Al-Baqarah answers: 'This is the Book—guidance for those mindful of Allah.'",
+        "roman": "Surah Al-Fatihah mein hidayat mangne ke foran baad Al-Baqarah jawab deti hai: 'Yeh woh Kitab hai jo muttaqi logon ke liye hidayat hai.'",
+        "ur": "سورۃ الفاتحہ میں ہدایت کی دعا کے فوراً بعد سورۃ البقرہ جواب دیتی ہے کہ یہ کتاب اہلِ تقویٰ کے لیے ہدایت ہے۔"
+      },
+      "coreMessage": {
+        "en": "Guidance is received by hearts that trust the unseen, stay anchored in prayer, and give generously from what Allah provided.",
+        "roman": "Hidayat un dilon ko milti hai jo ghaib par iman rakhein, namaz qaim karein aur Allah ke diye hue rizq se kharch karein.",
+        "ur": "ہدایت ان دلوں کا نصیب بنتی ہے جو غیب پر ایمان رکھیں، نماز قائم کریں اور اللہ کے دیے ہوئے رزق میں سے خرچ کریں۔"
+      },
+      "reflectToday": {
+        "en": "Check which of these three anchors—trust, prayer, or quiet generosity—needs gentle renewal in your week.",
+        "roman": "Dekhein ke iman, namaz aur khamosh sadqah mein se kis cheez ko is hafte taza karne ki zaroorat hai.",
+        "ur": "غور کریں کہ ایمان، نماز اور خاموش انفاق میں سے کس عمل کو آج نئی توجہ کی ضرورت ہے۔"
+      },
+      "needsScholarReview": true
+    },
+    {
+      "id": "baqarah-30-39",
+      "startAyah": 30,
+      "endAyah": 39,
+      "title": {
+        "en": "Adam, Humility & Returning to Allah",
+        "roman": "Hazrat Adam, Aajizi aur Tawbah",
+        "ur": "حضرت آدمؑ، عاجزی اور توبہ"
+      },
+      "moodSetting": {
+        "en": "The story of human beginnings contrasts Iblis's stubborn pride with Adam's honest humility when he slipped and immediately turned back to Allah.",
+        "roman": "Insan ki ibtida ka qissa Iblees ke takabbur aur Hazrat Adam عليه السلام ki aajizi o tawbah ka farq wazeh karta hai.",
+        "ur": "انسان کی ابتدا کا یہ قصہ ابلیس کے تکبر اور حضرت آدم علیہ السلام کی عاجزی و توبہ کا واضح فرق دکھاتا ہے۔"
+      },
+      "coreMessage": {
+        "en": "Slipping does not define a human being—refusing to return does. Allah Himself teaches the sincere heart how to come back.",
+        "roman": "Laghzish insan ka anjam nahi hoti, balke wapas na lautna nuqsan hai—Allah khud sache dil ko tawbah ka rasta sikhata hai.",
+        "ur": "لغزش انسان کا انجام نہیں، بلکہ پلٹ کر نہ آنا اصل محرومی ہے؛ اللہ خود سچے دل کو توبہ کے کلمات سکھاتا ہے۔"
+      },
+      "reflectToday": {
+        "en": "Whenever you make a mistake today, choose quick humility and sincere Istighfar over excuses or despair.",
+        "roman": "Aaj koi ghalti ho jaye to bahane ya mayusi ke bajaye foran aajizi aur sache Istighfar ka rasta chunein.",
+        "ur": "آج کوئی لغزش ہو جائے تو بہانوں یا مایوسی کے بجائے فوراً عاجزی اور سچے استغفار کی طرف پلٹیں۔"
+      },
+      "needsScholarReview": true
+    },
+    {
+      "id": "baqarah-152-157",
+      "startAyah": 152,
+      "endAyah": 157,
+      "title": {
+        "en": "Remembrance, Patience & Loss",
+        "roman": "Zikr, Sabr aur Aazmaish",
+        "ur": "ذکر، صبر اور آزمائش"
+      },
+      "moodSetting": {
+        "en": "Revealed to steady the Madani community through hardship, loss, and uncertainty—grounding grief in the words 'Indeed we belong to Allah and to Him we return.'",
+        "roman": "Madinah ke ibtidai daur ki aazmaishon mein dilon ko mazboot karne ke liye nazil hui, jahan har nuqsan par 'Inna lillahi wa inna ilayhi raji'un' ki tasalli hai.",
+        "ur": "مدینہ منورہ کے ابتدائی دور کی آزمائشوں میں دلوں کو مضبوط کرنے کے لیے نازل ہوئی، جہاں ہر مصیبت پر اللہ کی معیت کی تسلی ہے۔"
+      },
+      "coreMessage": {
+        "en": "Remember Allah and He remembers you; seek strength through patience and prayer, knowing His blessings and mercy rest upon those who endure.",
+        "roman": "Allah ko yaad rakhein to Woh aap ko yaad rakhta hai—sabr aur namaz se madad mangein, Allah sabr karne walon ke sath hai.",
+        "ur": "اللہ کو یاد رکھیں تو وہ آپ کو یاد رکھتا ہے؛ صبر اور نماز سے مدد مانگیں کہ اللہ صبر کرنے والوں کے ساتھ ہے۔"
+      },
+      "reflectToday": {
+        "en": "Name one quiet trial you are carrying and whisper 'Inna lillahi wa inna ilayhi raji'un' to release its weight to Allah.",
+        "roman": "Apni kisi ek khamosh aazmaish ko yaad kar ke 'Inna lillahi wa inna ilayhi raji'un' kahein aur us ka bojh Allah ke supurd karein.",
+        "ur": "اپنی کسی خاموش آزمائش کو ذہن میں لا کر ’انا للہ وانا الیہ راجعون‘ کہیں اور دل کا بوجھ اللہ کے سپرد کریں۔"
+      },
+      "needsScholarReview": true
+    },
+    {
+      "id": "baqarah-183-186",
+      "startAyah": 183,
+      "endAyah": 186,
+      "title": {
+        "en": "Fasting & 'I Am Near'",
+        "roman": "Roza aur 'Main Qareeb Hoon'",
+        "ur": "روزہ اور ’میں قریب ہوں‘"
+      },
+      "moodSetting": {
+        "en": "Right in the middle of the verses prescribing Ramadan and fasting, Allah places Ayah 186—answering directly without an intermediary: 'Indeed, I am near.'",
+        "roman": "Ramadan aur roze ke ahkam ke darmiyan Allah ne Ayat 186 rakhi hai—bina kisi waste ke seedha jawab: 'Beshak Main qareeb hoon.'",
+        "ur": "رمضان اور روزے کے احکام کے عین درمیان اللہ نے آیت ۱۸۶ رکھی ہے—براہِ راست جواب: ’بے شک میں قریب ہوں۔‘"
+      },
+      "coreMessage": {
+        "en": "Fasting softens the heart toward Taqwa, and every sincere call made to Allah is heard immediately by the One closest to you.",
+        "roman": "Roza dil mein taqwa paida karta hai, aur har sachi dua ko aap ka Rab foran sunta aur qubool farmata hai.",
+        "ur": "روزہ دل میں تقویٰ پیدا کرتا ہے، اور ہر سچی پکار کو آپ کا رب فوراً سنتا اور قبول فرماتا ہے۔"
+      },
+      "reflectToday": {
+        "en": "Make one honest, unscripted dua right now in your own words, trusting that He is already listening.",
+        "roman": "Abhi apni zuban mein dil se ek sachi dua mangein, is yaqeen ke sath ke Woh aap ke bilkul qareeb hai.",
+        "ur": "ابھی اپنے الفاظ میں دل سے ایک سچی دعا مانگیں، اس یقین کے ساتھ کہ وہ آپ کے بالکل قریب ہے۔"
+      },
+      "needsScholarReview": true
+    },
+    {
+      "id": "baqarah-255",
+      "startAyah": 255,
+      "endAyah": 255,
+      "title": {
+        "en": "Ayat ul Kursi · Who Allah Is",
+        "roman": "Ayat ul Kursi · Allah ki Azmat",
+        "ur": "آیۃ الکرسی · اللہ کی عظمت"
+      },
+      "moodSetting": {
+        "en": "Known as the greatest verse in the Quran, Ayat ul Kursi gathers the majesty of Allah's eternal life, watchfulness, knowledge, and effortless care over all creation.",
+        "roman": "Quran ki sab se azmat wali ayat, jo Allah ki zindagi, nigehbani, ilm aur poori kainat par us ki qudrat ko bayan karti hai.",
+        "ur": "قرآن کی عظیم ترین آیت، جو اللہ کی حیاتِ ابدی، نگہبانی، محیط علم اور پوری کائنات پر اس کی قدرت کو بیان کرتی ہے۔"
+      },
+      "coreMessage": {
+        "en": "Neither drowsiness nor sleep overtakes Him, and guarding the heavens and earth never tires Him—you are held by the Ever-Living Sustainer.",
+        "roman": "Na use oongh aati hai na neend, aur aasman o zameen ki hifazat use thakati nahi—aap ki nigehbani Al-Hayy Al-Qayyum kar raha hai.",
+        "ur": "نہ اسے اونگھ آتی ہے نہ نیند، اور آسمان و زمین کی حفاظت اسے تھکاتی نہیں؛ آپ کی نگہبانی الحی القیوم فرما رہا ہے۔"
+      },
+      "reflectToday": {
+        "en": "Recite Ayat ul Kursi slowly after prayer or before sleep, letting its stillness replace nighttime anxiety.",
+        "roman": "Namaz ke baad ya sone se pehle Ayat ul Kursi aahista parhein taake dil ki bechaini itminan mein badal jaye.",
+        "ur": "نماز کے بعد یا سونے سے پہلے آیۃ الکرسی ٹھہر ٹھہر کر پڑھیں تاکہ دل کی بے چینی اطمینان میں بدل جائے۔"
+      },
+      "needsScholarReview": true
+    },
+    {
+      "id": "baqarah-285-286",
+      "startAyah": 285,
+      "endAyah": 286,
+      "title": {
+        "en": "Faith & Mercy Beyond Burden",
+        "roman": "Iman aur Taqat se Barh Kar Bojh Nahi",
+        "ur": "ایمان اور طاقت سے بڑھ کر بوجھ نہیں"
+      },
+      "moodSetting": {
+        "en": "Closing Surah Al-Baqarah, these two verses affirm the believers' humble obedience and then offer one of the tenderest reassurances and prayers in the Quran.",
+        "roman": "Surah Al-Baqarah ke ikhtitam par yeh do ayaat mominon ke iman aur phir Quran ki sab se narm tasalli aur dua bayan karti hain.",
+        "ur": "سورۃ البقرہ کے اختتام پر یہ دو آیات اہلِ ایمان کی عاجزی اور پھر قرآن کی سب سے نرم تسلی اور دعا بیان کرتی ہیں۔"
+      },
+      "coreMessage": {
+        "en": "Allah never burdens a soul beyond its capacity—and teaches us to ask for pardon, gentleness, forgiveness, and mercy when we forget or fall short.",
+        "roman": "Allah kisi jaan par us ki taqat se zyada bojh nahi dalta—aur bhool chook par maafi, narmi aur rehmat mangne ki dua sikhata hai.",
+        "ur": "اللہ کسی جان پر اس کی وسعت سے زیادہ بوجھ نہیں ڈالتا، اور بھول چوک پر درگزر، بخشش اور رحمت کی دعا سکھاتا ہے۔"
+      },
+      "reflectToday": {
+        "en": "Read the closing dua of 2:286 tonight as a personal conversation with Allah before ending your day.",
+        "roman": "Aaj raat 2:286 ki aakhiri dua ko apne Rab se zati guftagu ke taur par parh kar din ka ikhtitam karein.",
+        "ur": "آج رات آیت ۲:۲۸۶ کی اختتامی دعا کو اپنے رب سے ذاتی مناجات کے طور پر پڑھ کر دن کا اختتام کریں۔"
+      },
+      "needsScholarReview": true
+    }
+  ],
+  "revelationEra": {
+    "phase": {
+      "en": "Early Madinah",
+      "roman": "Ibtidai Madinah",
+      "ur": "ابتدائی مدنی دور"
+    },
+    "periodLabel": {
+      "en": "Early Madinah • Post-Hijrah Phase",
+      "roman": "Ibtidai Madinah • Baad-az-Hijrat",
+      "ur": "ابتدائی مدینہ • بعد از ہجرت"
+    },
+    "startYearLabel": "610 CE",
+    "midYearLabel": "622 CE",
+    "endYearLabel": "632 CE",
+    "timelinePositionPercent": 64,
+    "historicalNote": {
+      "en": "Revealed in Madinah over the post-Hijrah period (no single exact year assumed; individual passages were revealed across the Madani phase).",
+      "roman": "Yeh Surah Hijrat ke baad Madinah mein nazil hui (kisi ek mutayyan saal ka dawa nahi; mukhtalif ayaat Madani daur mein nazil huin).",
+      "ur": "یہ سورت ہجرت کے بعد مدینہ منورہ میں نازل ہوئی (کسی ایک متعین سال کا دعویٰ نہیں؛ اس کی آیات مدنی دور میں تدریجاً نازل ہوئیں)۔"
+    }
+  },
+  "moods": [
+    {
+      "en": "Guidance",
+      "roman": "Hidayat",
+      "ur": "ہدایت"
+    },
+    {
+      "en": "Community",
+      "roman": "Ummat",
+      "ur": "امت"
+    }
+  ],
+  "bismillahPlaceholder": "بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ",
+  "storyCard": {
+    "triggerLabel": {
+      "en": "Chapter Context",
+      "roman": "Surah ka Pas-e-Manzar",
+      "ur": "سورت کا پسِ منظر"
+    },
+    "contextTitle": {
+      "en": "Context of Revelation",
+      "roman": "Pas-e-Manzar aur Taaruf",
+      "ur": "پسِ منظر اور تعارف"
+    },
+    "eraPill": {
+      "en": "Early Madinah",
+      "roman": "Ibtidai Madinah",
+      "ur": "ابتدائی مدینہ"
+    },
+    "moodPill": {
+      "en": "Madani Phase",
+      "roman": "Madani Marhala",
+      "ur": "مدنی مرحلہ"
+    },
+    "needsScholarReview": true,
+    "summary": {
+      "en": "Revealed in Madinah following the Hijrah, laying spiritual, ethical, and civic foundations for the emerging community. Open Full Tafsir for live Quran Foundation chapter commentary.",
+      "roman": "Hijrat ke baad Madinah mein nazil hui, jo nayi islami muashrat ke roohani aur akhlaqi usool bayan karti hai. Live tafsir neeche parhein.",
+      "ur": "ہجرت کے بعد مدینہ منورہ میں نازل ہوئی، جو نئی امت کے لیے روحانی، اخلاقی اور اجتماعی ہدایت بیان کرتی ہے۔ مکمل مستند تفسیر نیچے پڑھیں۔"
+    },
+    "primaryCta": {
+      "en": "Read Full Tafsir",
+      "roman": "Mukammal Tafsir Parhein",
+      "ur": "مکمل تفسیر پڑھیں"
+    },
+    "secondaryCta": {
+      "en": "Open Timeline",
+      "roman": "Timeline Kholein",
+      "ur": "ٹائم لائن کھولیں"
+    }
+  },
+  "tafsirFallback": {
+    "title": {
+      "en": "Full Tafsir • Surah Al-Baqarah",
+      "roman": "Mukammal Tafsir • Surah Al-Baqarah",
+      "ur": "مکمل تفسیر • سورۃ البقرہ"
+    },
+    "setupNote": {
+      "en": "Live chapter overview and verse-level tafsir load directly from Quran Foundation.",
+      "roman": "Live tafsir aur chapter overview Quran Foundation se load hota hai.",
+      "ur": "مستند تفسیر اور سورت کا تعارف قرآن فاؤنڈیشن سے لائیو لوڈ ہوتا ہے۔"
+    },
+    "sections": []
+  },
+  "timelinePhases": [
+    {
+      "id": "early-makkah",
+      "positionPercent": 15,
+      "label": {
+        "en": "Early Makkah",
+        "roman": "Ibtidai Makkah",
+        "ur": "ابتدائی مکی دور"
+      },
+      "spanLabel": {
+        "en": "Phase I",
+        "roman": "Marhala I",
+        "ur": "مرحلہ اوّل"
+      },
+      "description": {
+        "en": "Covers early Makki chapters revealed at the beginning of prophethood.",
+        "roman": "Nabuwwat ke ibtidai Makki daur ki Suratein.",
+        "ur": "نبوت کے ابتدائی مکی دور کی سورتیں۔"
+      },
+      "isActive": false
+    },
+    {
+      "id": "middle-late-makkah",
+      "positionPercent": 42,
+      "label": {
+        "en": "Middle & Late Makkah",
+        "roman": "Wasti o Aakhiri Makkah",
+        "ur": "وسطی و آخری مکی دور"
+      },
+      "spanLabel": {
+        "en": "Phase II–III",
+        "roman": "Marhala II–III",
+        "ur": "مرحلہ دوم و سوم"
+      },
+      "description": {
+        "en": "Covers middle and late Makki chapters.",
+        "roman": "Wasti aur aakhiri Makki Suraton ka daur.",
+        "ur": "وسطی اور آخری مکی سورتوں کا دور۔"
+      },
+      "isActive": false
+    },
+    {
+      "id": "madinah",
+      "positionPercent": 64,
+      "label": {
+        "en": "Madinah Era",
+        "roman": "Madani Daur",
+        "ur": "مدنی دور"
+      },
+      "spanLabel": {
+        "en": "Madani",
+        "roman": "Madani",
+        "ur": "مدنی دور"
+      },
+      "description": {
+        "en": "Active phase for Surah Al-Baqarah during the post-Hijrah Madani period.",
+        "roman": "Surah Al-Baqarah ka faal marhala, Hijrat ke baad Madani daur mein.",
+        "ur": "سورۃ البقرہ کا فعال مرحلہ، ہجرت کے بعد مدنی دور میں۔"
+      },
+      "isActive": true
+    }
+  ],
+  "ui": {
+    "readerTab": {
+      "en": "Reader",
+      "roman": "Reader",
+      "ur": "تلاوت"
+    },
+    "ayahLabel": {
+      "en": "Ayah",
+      "roman": "Ayah",
+      "ur": "آیت"
+    },
+    "closeLabel": {
+      "en": "Close",
+      "roman": "Band karein",
+      "ur": "بند کریں"
+    },
+    "timelineTitle": {
+      "en": "23-Year Revelation Timeline",
+      "roman": "23 Saala Nuzool-e-Wahi Timeline",
+      "ur": "تئیس سالہ نزولِ وحی کی ٹائم لائن"
+    },
+    "simulatedAudioNote": {
+      "en": "Simulated recitation pace",
+      "roman": "Simulated tilawat raftar",
+      "ur": "فرضی تلاوت رفتار"
+    },
+    "creditsLabel": {
+      "en": "Credits",
+      "roman": "Credits",
+      "ur": "ماخذ"
+    },
+    "providerAttribution": "Quran data provided by Quran Foundation."
+  }
+}

@@ -1,0 +1,174 @@
+{
+  "needsScholarReview": true,
+  "phrases": [
+    {
+      "id": "thana",
+      "title": {
+        "en": "Thana (Opening Praise)",
+        "roman": "Sana (Aaghaz-e-Namaz)",
+        "ur": "ثناء (نماز کا آغاز)"
+      },
+      "posture": {
+        "en": "Standing (Qiyam)",
+        "roman": "Qiyam",
+        "ur": "قیام"
+      },
+      "arabic": "سُبْحَانَكَ اللَّهُمَّ وَبِحَمْدِكَ، وَتَبَارَكَ اسْمُكَ، وَتَعَالَى جَدُّكَ، وَلَا إِلَهَ غَيْرُكَ",
+      "meaning": {
+        "en": "Glory be to You, O Allah, and praise be to You. Blessed is Your Name, exalted is Your majesty, and there is no deity worthy of worship except You.",
+        "roman": "Paak hai Tu ae Allah aur teri hi tareef hai, ba-barkat hai tera naam, buland hai teri shaan, aur tere siwa koi mabood nahi.",
+        "ur": "پاک ہے تو اے اللہ اور تیری ہی تعریف ہے، بابرکت ہے تیرا نام، بلند ہے تیری شان، اور تیرے سوا کوئی معبود نہیں۔"
+      },
+      "heartPresence": {
+        "en": "Step out of the day's noise and greet the One who holds everything.",
+        "roman": "Din bhar ke shor se bahar nikal kar apne Rab ke samne sukoon se khare hon.",
+        "ur": "دن بھر کے شور سے نکل کر اپنے رب کے حضور سکون اور تعظیم سے کھڑے ہوں۔"
+      }
+    },
+    {
+      "id": "ruku",
+      "title": {
+        "en": "Ruku (Bowing)",
+        "roman": "Ruku",
+        "ur": "رکوع"
+      },
+      "posture": {
+        "en": "Bowing",
+        "roman": "Ruku",
+        "ur": "رکوع"
+      },
+      "arabic": "سُبْحَانَ رَبِّيَ الْعَظِيمِ",
+      "meaning": {
+        "en": "Glory be to my Lord, the Most Great.",
+        "roman": "Paak hai mera Rab jo sab se azmat wala hai.",
+        "ur": "پاک ہے میرا رب جو بڑی عظمت والا ہے۔"
+      },
+      "heartPresence": {
+        "en": "Lower your back and let ego dissolve before His greatness.",
+        "roman": "Apni kamar jhuka kar dil se apni aajizi aur Allah ki azmat mehsoos karein.",
+        "ur": "اپنی کمر جھکا کر دل سے اپنی عاجزی اور اللہ کی عظمت محسوس کریں۔"
+      }
+    },
+    {
+      "id": "qawmah",
+      "title": {
+        "en": "Qawmah (Rising from Ruku)",
+        "roman": "Qawmah (Ruku se Uthna)",
+        "ur": "قومہ (رکوع سے اٹھنا)"
+      },
+      "posture": {
+        "en": "Standing Straight",
+        "roman": "Seedhe Khare Hona",
+        "ur": "سیدھے کھڑے ہونا"
+      },
+      "arabic": "سَمِعَ اللَّهُ لِمَنْ حَمِدَهُ — رَبَّنَا وَلَكَ الْحَمْدُ",
+      "meaning": {
+        "en": "Allah hears the one who praises Him — Our Lord, to You belongs all praise.",
+        "roman": "Allah ne us ki sun li jis ne us ki tareef ki — Ae hamare Rab, tere hi liye sab tareef hai.",
+        "ur": "اللہ نے اس کی سن لی جس نے اس کی تعریف کی — اے ہمارے رب، تیرے ہی لیے تمام تعریف ہے۔"
+      },
+      "heartPresence": {
+        "en": "Pause for a breath knowing He genuinely listens when you praise Him.",
+        "roman": "Ek lamha thehar kar mehsoos karein ke aap ka Rab aap ki awaz sun raha hai.",
+        "ur": "ایک لمحہ ٹھہر کر محسوس کریں کہ آپ کا رب واقعی آپ کی پکار سن رہا ہے۔"
+      }
+    },
+    {
+      "id": "sajdah",
+      "title": {
+        "en": "Sajdah (Prostration)",
+        "roman": "Sajdah",
+        "ur": "سجدہ"
+      },
+      "posture": {
+        "en": "Prostration",
+        "roman": "Sajdah",
+        "ur": "سجدہ"
+      },
+      "arabic": "سُبْحَانَ رَبِّيَ الْأَعْلَى",
+      "meaning": {
+        "en": "Glory be to my Lord, the Most High.",
+        "roman": "Paak hai mera Rab jo sab se buland hai.",
+        "ur": "پاک ہے میرا رب جو سب سے بلند ہے۔"
+      },
+      "heartPresence": {
+        "en": "Your forehead is at its lowest point—yet your heart is closest to the Most High.",
+        "roman": "Peshani zameen par hai, aur dil sab se zyada apne Rab ke qareeb hai.",
+        "ur": "پیشانی زمین پر ہے، اور دل اپنے رب کے سب سے زیادہ قریب ہے۔"
+      }
+    },
+    {
+      "id": "tashahhud",
+      "title": {
+        "en": "Tashahhud (Sitting)",
+        "roman": "Tashahhud (Qa'dah)",
+        "ur": "تشہد (قعدہ)"
+      },
+      "posture": {
+        "en": "Sitting (Qa'dah)",
+        "roman": "Qa'dah",
+        "ur": "قعدہ"
+      },
+      "arabic": "التَّحِيَّاتُ لِلَّهِ وَالصَّلَوَاتُ وَالطَّيِّبَاتُ، السَّلَامُ عَلَيْكَ أَيُّهَا النَّبِيُّ وَرَحْمَةُ اللَّهِ وَبَرَكَاتُهُ",
+      "meaning": {
+        "en": "All greetings, prayers, and pure words belong to Allah. Peace be upon you, O Prophet, and the mercy of Allah and His blessings...",
+        "roman": "Tamam qawli, badani aur maali ibadatain Allah ke liye hain. Aap par salam ho ae Nabi, aur Allah ki rehmat aur barkatain...",
+        "ur": "تمام قولی، بدنی اور مالی عبادتیں اللہ کے لیے ہیں۔ آپ پر سلام ہو اے نبی اور اللہ کی رحمت اور برکتیں..."
+      },
+      "heartPresence": {
+        "en": "Offer your best speech and life to Allah, and send peace upon the Prophet and all righteous servants.",
+        "roman": "Apni tamam nekiyon ko Allah ke liye khalis karein aur Nabi ﷺ aur naik bandon par salam bhejein.",
+        "ur": "اپنی تمام عبادتیں اللہ کے لیے خالص کریں اور نبی ﷺ اور نیک بندوں پر سلام بھیجیں۔"
+      }
+    },
+    {
+      "id": "durood",
+      "title": {
+        "en": "Durood Ibrahim (Summary)",
+        "roman": "Durood Ibrahim (Khulasa)",
+        "ur": "درودِ ابراہیمی (خلاصہ)"
+      },
+      "posture": {
+        "en": "Final Sitting",
+        "roman": "Aakhiri Qa'dah",
+        "ur": "آخری قعدہ"
+      },
+      "arabic": "اللَّهُمَّ صَلِّ عَلَى مُحَمَّدٍ وَعَلَى آلِ مُحَمَّدٍ كَمَا صَلَّيْتَ عَلَى إِبْرَاهِيمَ",
+      "meaning": {
+        "en": "O Allah, send mercy and honor upon Muhammad and the family of Muhammad, just as You sent mercy upon Ibrahim...",
+        "roman": "Ae Allah, rehmat bhej Muhammad ﷺ aur un ki aal par, jis tarah Tu ne Ibrahim عليه السلام par rehmat bheji...",
+        "ur": "اے اللہ، محمد ﷺ اور ان کی آل پر رحمت نازل فرما، جس طرح تو نے ابراہیم علیہ السلام پر رحمت نازل فرمائی..."
+      },
+      "heartPresence": {
+        "en": "Feel gratitude for the Messenger who carried this revelation to us with mercy.",
+        "roman": "Us Rasool ﷺ ke liye shukr aur muhabbat mehsoos karein jinhon ne hum tak yeh hidayat pohanchayi.",
+        "ur": "اس رسول ﷺ کے لیے محبت اور شکر محسوس کریں جنہوں نے ہم تک یہ ہدایت پہنچائی۔"
+      }
+    },
+    {
+      "id": "qunoot",
+      "title": {
+        "en": "Dua Qunoot (Witr Summary)",
+        "roman": "Dua-e-Qunoot (Witr Khulasa)",
+        "ur": "دعائے قنوت (وتر کا خلاصہ)"
+      },
+      "posture": {
+        "en": "Witr Prayer",
+        "roman": "Namaz-e-Witr",
+        "ur": "نمازِ وتر"
+      },
+      "arabic": "اللَّهُمَّ إِنَّا نَسْتَعِينُكَ وَنَسْتَغْفِرُكَ وَنُؤْمِنُ بِكَ وَنَتَوَكَّلُ عَلَيْكَ",
+      "meaning": {
+        "en": "O Allah, we seek Your help, ask Your forgiveness, believe in You, and place our trust in You...",
+        "roman": "Ae Allah, hum Tujh se madad mangte hain, Tujh se maafi mangte hain, Tujh par iman rakhte hain aur Tujh par bharosa karte hain...",
+        "ur": "اے اللہ، ہم تجھ سے مدد مانگتے ہیں، تجھ سے بخشش چاہتے ہیں، تجھ پر ایمان رکھتے ہیں اور تجھ پر بھروسہ کرتے ہیں..."
+      },
+      "heartPresence": {
+        "en": "Close the night by handing every worry over to His care and forgiveness.",
+        "roman": "Raat ka ikhtitam apni har fikar Allah ke supurd kar ke karein.",
+        "ur": "رات کا اختتام اپنی ہر فکر اللہ کے سپرد کر کے کریں۔"
+      }
+    }
+  ],
+  "shortSurahIds": [105, 106, 107, 108, 109, 110, 111, 112, 113, 114]
+}

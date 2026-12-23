@@ -1,0 +1,387 @@
+{
+  "roots": [
+    {
+      "id": "rhm",
+      "root": "ر · ح · م",
+      "translit": "r-h-m",
+      "concept": {
+        "en": "Mercy, tender compassion, nurturing care",
+        "roman": "Rehmat, shafqat, mahabbat bhara khayal",
+        "ur": "رحمت، شفقت اور پرورش کرنے والی مہربانی"
+      },
+      "matchForms": ["الرحمن", "الرحيم", "رحمة", "رحيم", "رحم", "ارحمنا", "يرحم"],
+      "occurrences": [
+        { "surahId": 1, "ayah": 1, "label": "Al-Fatihah 1:1" },
+        { "surahId": 1, "ayah": 3, "label": "Al-Fatihah 1:3" },
+        { "surahId": 2, "ayah": 163, "label": "Al-Baqarah 2:163" }
+      ]
+    },
+    {
+      "id": "hdy",
+      "root": "ه · د · ي",
+      "translit": "h-d-y",
+      "concept": {
+        "en": "Gentle guidance, showing the right way with care",
+        "roman": "Hidayat, narmi se seedha rasta dikhana",
+        "ur": "ہدایت، نرمی اور رہنمائی کے ساتھ سیدھا راستہ دکھانا"
+      },
+      "matchForms": ["اهدنا", "هدى", "الهدى", "المهتدون", "يهدي", "اهتدوا", "هدايت", "هداه"],
+      "occurrences": [
+        { "surahId": 1, "ayah": 6, "label": "Al-Fatihah 1:6" },
+        { "surahId": 2, "ayah": 2, "label": "Al-Baqarah 2:2" },
+        { "surahId": 2, "ayah": 5, "label": "Al-Baqarah 2:5" }
+      ]
+    },
+    {
+      "id": "hmd",
+      "root": "ح · م · د",
+      "translit": "h-m-d",
+      "concept": {
+        "en": "Praise combined with love, gratitude, and admiration",
+        "roman": "Hamd, muhabbat aur shukr ke sath tareef",
+        "ur": "حمد، محبت اور شکر کے ساتھ تعریف"
+      },
+      "matchForms": ["الحمد", "حمد", "بحمدك", "حميد", "الحميد"],
+      "occurrences": [
+        { "surahId": 1, "ayah": 2, "label": "Al-Fatihah 1:2" },
+        { "surahId": 2, "ayah": 30, "label": "Al-Baqarah 2:30" },
+        { "surahId": 2, "ayah": 267, "label": "Al-Baqarah 2:267" }
+      ]
+    },
+    {
+      "id": "abd",
+      "root": "ع · ب · د",
+      "translit": "'-b-d",
+      "concept": {
+        "en": "Devoted worship, humble service, belonging to Allah",
+        "roman": "Ibadat, bandagi, Allah ke samne aajizi",
+        "ur": "عبادت، بندگی اور اللہ کے حضور عاجزی"
+      },
+      "matchForms": ["نعبد", "اعبدوا", "عبادي", "عبد", "عبده", "يعبدون", "عابدون"],
+      "occurrences": [
+        { "surahId": 1, "ayah": 5, "label": "Al-Fatihah 1:5" },
+        { "surahId": 2, "ayah": 21, "label": "Al-Baqarah 2:21" },
+        { "surahId": 2, "ayah": 186, "label": "Al-Baqarah 2:186" }
+      ]
+    },
+    {
+      "id": "mlk",
+      "root": "م · ل · ك",
+      "translit": "m-l-k",
+      "concept": {
+        "en": "Sovereignty, rightful ownership, complete authority",
+        "roman": "Malikiyat, badshahat, mukammal ikhtiyar",
+        "ur": "مالکیت، بادشاہت اور مکمل اختیار"
+      },
+      "matchForms": ["مالك", "ملك", "الملك", "الملائكة", "يملك"],
+      "occurrences": [
+        { "surahId": 1, "ayah": 4, "label": "Al-Fatihah 1:4" },
+        { "surahId": 2, "ayah": 107, "label": "Al-Baqarah 2:107" },
+        { "surahId": 2, "ayah": 247, "label": "Al-Baqarah 2:247" }
+      ]
+    },
+    {
+      "id": "wqy",
+      "root": "و · ق · ي",
+      "translit": "w-q-y",
+      "concept": {
+        "en": "Mindful awareness of Allah, spiritual shield and protection",
+        "roman": "Taqwa, Allah ka dhyan aur roohani hifazat",
+        "ur": "تقویٰ، اللہ کا استحضار اور روحانی حفاظت"
+      },
+      "matchForms": ["للمتقين", "المتقين", "اتقوا", "تتقون", "التقوى", "يتق"],
+      "occurrences": [
+        { "surahId": 2, "ayah": 2, "label": "Al-Baqarah 2:2" },
+        { "surahId": 2, "ayah": 177, "label": "Al-Baqarah 2:177" },
+        { "surahId": 2, "ayah": 197, "label": "Al-Baqarah 2:197" }
+      ]
+    },
+    {
+      "id": "amn",
+      "root": "أ · م · ن",
+      "translit": "a-m-n",
+      "concept": {
+        "en": "Faith, trust, safety, inner tranquility",
+        "roman": "Iman, bharosa, aman aur dil ka itminan",
+        "ur": "ایمان، بھروسہ، امن اور دل کا اطمینان"
+      },
+      "matchForms": ["يؤمنون", "امنوا", "آمنوا", "المؤمنون", "المؤمنين", "ايمانهم", "آمن", "آمنا"],
+      "occurrences": [
+        { "surahId": 2, "ayah": 3, "label": "Al-Baqarah 2:3" },
+        { "surahId": 2, "ayah": 285, "label": "Al-Baqarah 2:285" },
+        { "surahId": 2, "ayah": 136, "label": "Al-Baqarah 2:136" }
+      ]
+    },
+    {
+      "id": "slw",
+      "root": "ص · ل · و",
+      "translit": "s-l-w",
+      "concept": {
+        "en": "Prayer, living connection and turning toward Allah",
+        "roman": "Namaz, Allah se zinda rabta aur dua",
+        "ur": "نماز، اللہ سے زندہ رابطہ اور دعا"
+      },
+      "matchForms": ["الصلاة", "الصلوة", "صلاة", "صلوات", "صلوا"],
+      "occurrences": [
+        { "surahId": 2, "ayah": 3, "label": "Al-Baqarah 2:3" },
+        { "surahId": 2, "ayah": 45, "label": "Al-Baqarah 2:45" },
+        { "surahId": 2, "ayah": 153, "label": "Al-Baqarah 2:153" }
+      ]
+    },
+    {
+      "id": "rzq",
+      "root": "ر · ز · ق",
+      "translit": "r-z-q",
+      "concept": {
+        "en": "Sustenance, provision — material, spiritual, and emotional",
+        "roman": "Rizq, Allah ki ata aur rozgaar o nemat",
+        "ur": "رزق، اللہ کی عطا اور مادی و روحانی فراہمی"
+      },
+      "matchForms": ["رزقناهم", "رزقا", "رزق", "يرزق", "ارزق", "رزقكم"],
+      "occurrences": [
+        { "surahId": 2, "ayah": 3, "label": "Al-Baqarah 2:3" },
+        { "surahId": 2, "ayah": 22, "label": "Al-Baqarah 2:22" },
+        { "surahId": 2, "ayah": 212, "label": "Al-Baqarah 2:212" }
+      ]
+    },
+    {
+      "id": "sbr",
+      "root": "ص · ب · ر",
+      "translit": "s-b-r",
+      "concept": {
+        "en": "Steadfastness, perseverance, holding firm with calm",
+        "roman": "Sabr, sabit-qadmi aur himmat ke sath jamay rehna",
+        "ur": "صبر، ثابت قدمی اور حوصلے سے جمے رہنا"
+      },
+      "matchForms": ["الصبر", "بالصبر", "الصابرين", "اصبروا", "صبرا", "صبروا"],
+      "occurrences": [
+        { "surahId": 2, "ayah": 45, "label": "Al-Baqarah 2:45" },
+        { "surahId": 2, "ayah": 153, "label": "Al-Baqarah 2:153" },
+        { "surahId": 2, "ayah": 155, "label": "Al-Baqarah 2:155" }
+      ]
+    },
+    {
+      "id": "dhkr",
+      "root": "ذ · ك · ر",
+      "translit": "dh-k-r",
+      "concept": {
+        "en": "Remembrance, keeping Allah alive in heart and speech",
+        "roman": "Zikr, dil aur zuban par Allah ki yaad",
+        "ur": "ذکر، دل اور زبان پر اللہ کی یاد"
+      },
+      "matchForms": ["فاذكروني", "اذكركم", "اذكروا", "ذكر", "الذكر", "تذكرون"],
+      "occurrences": [
+        { "surahId": 2, "ayah": 40, "label": "Al-Baqarah 2:40" },
+        { "surahId": 2, "ayah": 152, "label": "Al-Baqarah 2:152" },
+        { "surahId": 2, "ayah": 200, "label": "Al-Baqarah 2:200" }
+      ]
+    },
+    {
+      "id": "shkr",
+      "root": "ش · ك · ر",
+      "translit": "sh-k-r",
+      "concept": {
+        "en": "Gratitude shown through heart, words, and action",
+        "roman": "Shukar, nemat ki qadr aur shukr-guzari",
+        "ur": "شکر، نعمت کی قدر اور شکر گزاری"
+      },
+      "matchForms": ["واشكروا", "تشكرون", "شاكر", "شكور", "اشكروا"],
+      "occurrences": [
+        { "surahId": 2, "ayah": 52, "label": "Al-Baqarah 2:52" },
+        { "surahId": 2, "ayah": 152, "label": "Al-Baqarah 2:152" },
+        { "surahId": 2, "ayah": 172, "label": "Al-Baqarah 2:172" }
+      ]
+    },
+    {
+      "id": "gfr",
+      "root": "غ · ف · ر",
+      "translit": "gh-f-r",
+      "concept": {
+        "en": "Forgiveness that shields, covers, and heals past faults",
+        "roman": "Maghfirat, ghaltiyon par parda daal kar maafi dena",
+        "ur": "مغفرت، لغزشوں پر پردہ ڈال کر بخشش عطا فرمانا"
+      },
+      "matchForms": ["غفور", "واغفر", "مغفرة", "نغفر", "يغفر", "استغفروا", "غفرانك"],
+      "occurrences": [
+        { "surahId": 2, "ayah": 173, "label": "Al-Baqarah 2:173" },
+        { "surahId": 2, "ayah": 285, "label": "Al-Baqarah 2:285" },
+        { "surahId": 2, "ayah": 286, "label": "Al-Baqarah 2:286" }
+      ]
+    },
+    {
+      "id": "khwf",
+      "root": "خ · و · ف",
+      "translit": "kh-w-f",
+      "concept": {
+        "en": "Fear, anxiety, or awe — lifted for those who follow guidance",
+        "roman": "Khauf aur dar — jo hidayat walon se door kar diya jata hai",
+        "ur": "خوف اور ڈر — جو اہلِ ہدایت سے دور کر دیا جاتا ہے"
+      },
+      "matchForms": ["خوف", "الخوف", "يخافون", "خاف"],
+      "occurrences": [
+        { "surahId": 2, "ayah": 38, "label": "Al-Baqarah 2:38" },
+        { "surahId": 2, "ayah": 62, "label": "Al-Baqarah 2:62" },
+        { "surahId": 2, "ayah": 155, "label": "Al-Baqarah 2:155" }
+      ]
+    },
+    {
+      "id": "qlb",
+      "root": "ق · ل · ب",
+      "translit": "q-l-b",
+      "concept": {
+        "en": "The heart — center of feeling, awareness, and turning",
+        "roman": "Qalb (dil) — ehsaas, samajh aur ruju ka markaz",
+        "ur": "قلب (دل) — احساس، شعور اور رجوع کا مرکز"
+      },
+      "matchForms": ["قلوبهم", "قلوبنا", "قلوبكم", "قلب", "قلبك"],
+      "occurrences": [
+        { "surahId": 2, "ayah": 7, "label": "Al-Baqarah 2:7" },
+        { "surahId": 2, "ayah": 10, "label": "Al-Baqarah 2:10" },
+        { "surahId": 2, "ayah": 97, "label": "Al-Baqarah 2:97" }
+      ]
+    },
+    {
+      "id": "ktb",
+      "root": "ك · ت · ب",
+      "translit": "k-t-b",
+      "concept": {
+        "en": "Book, scripture, writing, or divine prescription",
+        "roman": "Kitab, likhna ya ilahi farman",
+        "ur": "کتاب، تحریر یا الٰہی حکم"
+      },
+      "matchForms": ["الكتاب", "كتاب", "كتب", "يكتبون", "كتبه"],
+      "occurrences": [
+        { "surahId": 2, "ayah": 2, "label": "Al-Baqarah 2:2" },
+        { "surahId": 2, "ayah": 183, "label": "Al-Baqarah 2:183" },
+        { "surahId": 2, "ayah": 285, "label": "Al-Baqarah 2:285" }
+      ]
+    },
+    {
+      "id": "ywm",
+      "root": "ي · و · م",
+      "translit": "y-w-m",
+      "concept": {
+        "en": "Day, era, or the decisive Day of Accountability",
+        "roman": "Din, zamana ya Qayamat ka din",
+        "ur": "دن، زمانہ یا جزا و سزا کا دن"
+      },
+      "matchForms": ["يوم", "اليوم", "اياما", "ايام", "يومئذ"],
+      "occurrences": [
+        { "surahId": 1, "ayah": 4, "label": "Al-Fatihah 1:4" },
+        { "surahId": 2, "ayah": 8, "label": "Al-Baqarah 2:8" },
+        { "surahId": 2, "ayah": 48, "label": "Al-Baqarah 2:48" }
+      ]
+    },
+    {
+      "id": "alm",
+      "root": "ع · ل · م",
+      "translit": "'-l-m",
+      "concept": {
+        "en": "Knowledge, deep knowing, worlds created by Allah",
+        "roman": "Ilm, gehri samajh aur tamam aalam",
+        "ur": "علم، گہری معرفت اور تمام جہان"
+      },
+      "matchForms": ["العالمين", "يعلمون", "يعلم", "عليم", "العليم", "علم", "اعلم", "علمك"],
+      "occurrences": [
+        { "surahId": 1, "ayah": 2, "label": "Al-Fatihah 1:2" },
+        { "surahId": 2, "ayah": 32, "label": "Al-Baqarah 2:32" },
+        { "surahId": 2, "ayah": 255, "label": "Al-Baqarah 2:255" }
+      ]
+    },
+    {
+      "id": "sdq",
+      "root": "ص · د · ق",
+      "translit": "s-d-q",
+      "concept": {
+        "en": "Truthfulness, sincerity, charity that proves faith",
+        "roman": "Sachai, ikhlas aur sadqah",
+        "ur": "سچائی، اخلاص اور صدقہ"
+      },
+      "matchForms": ["صادقين", "الصادقين", "الصدقات", "صدقة", "صدقوا", "مصدقا"],
+      "occurrences": [
+        { "surahId": 2, "ayah": 23, "label": "Al-Baqarah 2:23" },
+        { "surahId": 2, "ayah": 177, "label": "Al-Baqarah 2:177" },
+        { "surahId": 2, "ayah": 271, "label": "Al-Baqarah 2:271" }
+      ]
+    },
+    {
+      "id": "twb",
+      "root": "ت · و · ب",
+      "translit": "t-w-b",
+      "concept": {
+        "en": "Turning back to Allah, and Allah turning back in mercy",
+        "roman": "Tawbah, Allah ki taraf wapas lautna",
+        "ur": "توبہ، اللہ کی طرف پلٹنا اور اللہ کا رحمت سے متوجہ ہونا"
+      },
+      "matchForms": ["التواب", "التوابين", "تاب", "فتاب", "توبوا", "يتوب"],
+      "occurrences": [
+        { "surahId": 2, "ayah": 37, "label": "Al-Baqarah 2:37" },
+        { "surahId": 2, "ayah": 128, "label": "Al-Baqarah 2:128" },
+        { "surahId": 2, "ayah": 222, "label": "Al-Baqarah 2:222" }
+      ]
+    },
+    {
+      "id": "nfq",
+      "root": "ن · ف · ق",
+      "translit": "n-f-q",
+      "concept": {
+        "en": "Spending generously for others from what Allah gave you",
+        "roman": "Allah ki rah mein kharch karna aur bhalai phailana",
+        "ur": "اللہ کی راہ میں کشادہ دلی سے خرچ کرنا"
+      },
+      "matchForms": ["ينفقون", "انفقوا", "ينفق", "نفقة"],
+      "occurrences": [
+        { "surahId": 2, "ayah": 3, "label": "Al-Baqarah 2:3" },
+        { "surahId": 2, "ayah": 261, "label": "Al-Baqarah 2:261" },
+        { "surahId": 2, "ayah": 274, "label": "Al-Baqarah 2:274" }
+      ]
+    },
+    {
+      "id": "khsh",
+      "root": "خ · ش · ع",
+      "translit": "kh-sh-'",
+      "concept": {
+        "en": "Humble stillness and presence of heart in worship",
+        "roman": "Khushu, dil ki aajizi aur namaz mein sukoon",
+        "ur": "خشوع، دل کی عاجزی اور عبادت میں سکون"
+      },
+      "matchForms": ["الخاشعين", "خاشعين"],
+      "occurrences": [
+        { "surahId": 2, "ayah": 45, "label": "Al-Baqarah 2:45" },
+        { "surahId": 23, "ayah": 2, "label": "Al-Mu'minun 23:2" }
+      ]
+    },
+    {
+      "id": "brr",
+      "root": "ب · ر · ر",
+      "translit": "b-r-r",
+      "concept": {
+        "en": "Expansive goodness, righteousness, and heartfelt kindness",
+        "roman": "Neki, bhalai aur khuloos-e-dil",
+        "ur": "نیکی، بھلائی اور وسعتِ اخلاق"
+      },
+      "matchForms": ["البر", "بالبر", "الابرار"],
+      "occurrences": [
+        { "surahId": 2, "ayah": 44, "label": "Al-Baqarah 2:44" },
+        { "surahId": 2, "ayah": 177, "label": "Al-Baqarah 2:177" },
+        { "surahId": 2, "ayah": 189, "label": "Al-Baqarah 2:189" }
+      ]
+    },
+    {
+      "id": "slm",
+      "root": "س · ل · م",
+      "translit": "s-l-m",
+      "concept": {
+        "en": "Peace, wholeness, and peaceful surrender to Allah",
+        "roman": "Salamti, aman aur Allah ke samne khud ko supurd karna",
+        "ur": "سلامتی، امن اور اللہ کے حضور تسلیم و رضا"
+      },
+      "matchForms": ["اسلم", "مسلمون", "مسلمين", "السلم", "سلام", "اسلمت"],
+      "occurrences": [
+        { "surahId": 2, "ayah": 112, "label": "Al-Baqarah 2:112" },
+        { "surahId": 2, "ayah": 131, "label": "Al-Baqarah 2:131" },
+        { "surahId": 2, "ayah": 208, "label": "Al-Baqarah 2:208" }
+      ]
+    }
+  ]
+}

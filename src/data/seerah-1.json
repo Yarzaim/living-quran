@@ -1,0 +1,252 @@
+{
+  "id": 1,
+  "slug": "al-fatihah",
+  "eraTheme": "makki",
+  "title": {
+    "en": "Surah Al-Fatihah",
+    "roman": "Surah Al-Fatihah",
+    "ur": "سورۃ الفاتحہ"
+  },
+  "arabicName": "سورة الفاتحة",
+  "ayahCount": 7,
+  "headerEraSubtitle": {
+    "en": "Early Makkah · 7 Ayahs",
+    "roman": "Ibtidai Makkah · 7 Ayat",
+    "ur": "ابتدائی مکہ · ۷ آیات"
+  },
+  "romanUrduLocal": {},
+  "passageDigests": [
+    {
+      "id": "fatihah-1-4",
+      "startAyah": 1,
+      "endAyah": 4,
+      "title": {
+        "en": "Praise, Mercy & Accountability",
+        "roman": "Hamd, Rehmat aur Roz-e-Jaza",
+        "ur": "حمد، رحمت اور روزِ جزا"
+      },
+      "moodSetting": {
+        "en": "Before asking Allah for anything, the opening verses orient the heart—beginning with His mercy, recognizing Him as Sustainer of all worlds, and remembering the Day we stand before Him.",
+        "roman": "Kuch mangne se pehle yeh shuruati ayaat dil ko Allah ki rehmat, rububiyat aur Roz-e-Jaza ki taraf mutawajjah karti hain.",
+        "ur": "کچھ مانگنے سے پہلے یہ ابتدائی آیات دل کو اللہ کی رحمت، ربوبیت اور روزِ جزا کی طرف متوجہ کرتی ہیں۔"
+      },
+      "coreMessage": {
+        "en": "The One who holds ultimate accountability is the very One who introduces Himself first through encompassing mercy.",
+        "roman": "Jo hisab lene wala Malik hai, usi ne sab se pehle apna taaruf rehmat aur meharbani se karwaya hai.",
+        "ur": "جو روزِ جزا کا مالک ہے، اسی نے سب سے پہلے اپنا تعارف وسعتِ رحمت سے کروایا ہے۔"
+      },
+      "reflectToday": {
+        "en": "Start your prayers and your day by naming one blessing you are grateful for before listing your worries.",
+        "roman": "Apni namaz aur din ka aaghaz fikron se pehle Allah ki kisi ek nemat par shukr se karein.",
+        "ur": "اپنی نماز اور دن کا آغاز پریشانیوں سے پہلے اللہ کی کسی ایک نعمت کے شکر سے کریں۔"
+      },
+      "needsScholarReview": true
+    },
+    {
+      "id": "fatihah-5-7",
+      "startAyah": 5,
+      "endAyah": 7,
+      "title": {
+        "en": "The Core Conversation & Guidance",
+        "roman": "Bandagi ka Ahd aur Hidayat ki Dua",
+        "ur": "بندگی کا عہد اور ہدایت کی دعا"
+      },
+      "moodSetting": {
+        "en": "Here the voice shifts from speaking about Allah to speaking directly to Him—'You alone we worship'—making every Rak'ah an intimate conversation.",
+        "roman": "Yahan lehja badal kar barah-e-rast Allah se khitab ban jata hai—'Hum teri hi ibadat karte hain'—jo har namaz ko zinda mulaqat bana deta hai.",
+        "ur": "یہاں اندازِ کلام بدل کر براہِ راست اللہ سے مکالمہ بن جاتا ہے، جو ہر رکعت کو دل سے دل کی بات بنا دیتا ہے۔"
+      },
+      "coreMessage": {
+        "en": "Worship and seeking help belong together: we cannot walk the straight path on our own strength without asking Him for guidance every day.",
+        "roman": "Ibadat aur madad mangna sath sath hain—hum apni taqat se seedhe raste par nahi chal sakte jab tak roz un se hidayat na mangein.",
+        "ur": "عبادت اور استعانت لازم و ملزوم ہیں؛ ہم روزانہ اللہ سے ہدایت مانگے بغیر صراطِ مستقیم پر ثابت قدم نہیں رہ سکتے۔"
+      },
+      "reflectToday": {
+        "en": "Pause at 'Ihdinas-sirat al-mustaqim' today and bring one real decision or struggle into that prayer.",
+        "roman": "Aaj 'Ihdinas-sirat al-mustaqim' par ruk kar apni zindagi ka koi ek haqeeqi faisla is dua mein shamil karein.",
+        "ur": "آج ’اھدنا الصراط المستقیم‘ پر ٹھہر کر اپنی زندگی کا کوئی ایک حقیقی فیصلہ اس دعا میں شامل کریں۔"
+      },
+      "needsScholarReview": true
+    }
+  ],
+  "revelationEra": {
+    "phase": {
+      "en": "Early Makkah",
+      "roman": "Ibtidai Makkah",
+      "ur": "ابتدائی مکی دور"
+    },
+    "periodLabel": {
+      "en": "Early Makkah • The Opening",
+      "roman": "Ibtidai Makkah • Umm-ul-Kitab",
+      "ur": "ابتدائی مکہ • امّ الکتاب"
+    },
+    "startYearLabel": "610 CE",
+    "midYearLabel": "622 CE",
+    "endYearLabel": "632 CE",
+    "timelinePositionPercent": 12,
+    "historicalNote": {
+      "en": "Placed within the Early Makki phase as the opening chapter of the Quran (no single exact year assumed; refer to classical tafsir for historical accounts).",
+      "roman": "Yeh Surah Ibtidai Makki daur se taluq rakhti hai (kisi ek mutayyan saal ka dawa nahi; tafseel ke liye mustanad tafsir dekhein).",
+      "ur": "یہ سورت ابتدائی مکی دور سے تعلق رکھتی ہے (کسی ایک متعین سال کا دعویٰ نہیں؛ تفصیل کے لیے مستند تفسیر ملاحظہ کریں)۔"
+    }
+  },
+  "moods": [
+    {
+      "en": "Devotion",
+      "roman": "Bandagi",
+      "ur": "بندگی"
+    },
+    {
+      "en": "Guidance",
+      "roman": "Hidayat",
+      "ur": "ہدایت"
+    }
+  ],
+  "bismillahPlaceholder": "بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ",
+  "storyCard": {
+    "triggerLabel": {
+      "en": "Chapter Context",
+      "roman": "Surah ka Pas-e-Manzar",
+      "ur": "سورت کا پسِ منظر"
+    },
+    "contextTitle": {
+      "en": "Context of Revelation",
+      "roman": "Pas-e-Manzar aur Taaruf",
+      "ur": "پسِ منظر اور تعارف"
+    },
+    "eraPill": {
+      "en": "Early Makkah",
+      "roman": "Ibtidai Makkah",
+      "ur": "ابتدائی مکہ"
+    },
+    "moodPill": {
+      "en": "The Opening",
+      "roman": "Umm-ul-Kitab",
+      "ur": "امّ الکتاب"
+    },
+    "needsScholarReview": true,
+    "summary": {
+      "en": "Revealed in Early Makkah as a concise prayer of praise, mercy, and guidance—recited in every unit of daily prayer. Read live Quran Foundation commentary below.",
+      "roman": "Ibtidai Makki daur mein nazil hone wali mukhtasar dua-e-hamd o hidayat. Mukammal mustanad tafsir neeche parhein.",
+      "ur": "ابتدائی مکی دور میں نازل ہونے والی حمد، رحمت اور ہدایت کی جامع دعا۔ مکمل مستند تفسیر نیچے پڑھیں۔"
+    },
+    "primaryCta": {
+      "en": "Read Full Tafsir",
+      "roman": "Mukammal Tafsir Parhein",
+      "ur": "مکمل تفسیر پڑھیں"
+    },
+    "secondaryCta": {
+      "en": "Open Timeline",
+      "roman": "Timeline Kholein",
+      "ur": "ٹائم لائن کھولیں"
+    }
+  },
+  "tafsirFallback": {
+    "title": {
+      "en": "Full Tafsir • Surah Al-Fatihah",
+      "roman": "Mukammal Tafsir • Surah Al-Fatihah",
+      "ur": "مکمل تفسیر • سورۃ الفاتحہ"
+    },
+    "setupNote": {
+      "en": "Live chapter overview and verse-level tafsir load directly from Quran Foundation.",
+      "roman": "Live tafsir aur chapter overview Quran Foundation se load hota hai.",
+      "ur": "مستند تفسیر اور سورت کا تعارف قرآن فاؤنڈیشن سے لائیو لوڈ ہوتا ہے۔"
+    },
+    "sections": []
+  },
+  "timelinePhases": [
+    {
+      "id": "early-makkah",
+      "positionPercent": 12,
+      "label": {
+        "en": "Early Makkah",
+        "roman": "Ibtidai Makkah",
+        "ur": "ابتدائی مکی دور"
+      },
+      "spanLabel": {
+        "en": "Phase I",
+        "roman": "Marhala I",
+        "ur": "مرحلہ اوّل"
+      },
+      "description": {
+        "en": "Active phase for Surah Al-Fatihah during the early Makki years of revelation.",
+        "roman": "Surah Al-Fatihah ka faal marhala, ibtidai Makki daur-e-nuzool mein.",
+        "ur": "سورۃ الفاتحہ کا فعال مرحلہ، ابتدائی مکی دورِ نزول میں۔"
+      },
+      "isActive": true
+    },
+    {
+      "id": "middle-late-makkah",
+      "positionPercent": 46,
+      "label": {
+        "en": "Middle & Late Makkah",
+        "roman": "Wasti o Aakhiri Makkah",
+        "ur": "وسطی و آخری مکی دور"
+      },
+      "spanLabel": {
+        "en": "Phase II–III",
+        "roman": "Marhala II–III",
+        "ur": "مرحلہ دوم و سوم"
+      },
+      "description": {
+        "en": "Covers middle and late Makki chapters.",
+        "roman": "Wasti aur aakhiri Makki Suraton ka daur.",
+        "ur": "وسطی اور آخری مکی سورتوں کا دور۔"
+      },
+      "isActive": false
+    },
+    {
+      "id": "madinah",
+      "positionPercent": 72,
+      "label": {
+        "en": "Madinah Era",
+        "roman": "Madani Daur",
+        "ur": "مدنی دور"
+      },
+      "spanLabel": {
+        "en": "Madani",
+        "roman": "Madani",
+        "ur": "مدنی دور"
+      },
+      "description": {
+        "en": "Covers post-Hijrah Madani chapters.",
+        "roman": "Hijrat ke baad Madani Suraton ka daur.",
+        "ur": "ہجرت کے بعد مدنی سورتوں کا دور۔"
+      },
+      "isActive": false
+    }
+  ],
+  "ui": {
+    "readerTab": {
+      "en": "Reader",
+      "roman": "Reader",
+      "ur": "تلاوت"
+    },
+    "ayahLabel": {
+      "en": "Ayah",
+      "roman": "Ayah",
+      "ur": "آیت"
+    },
+    "closeLabel": {
+      "en": "Close",
+      "roman": "Band karein",
+      "ur": "بند کریں"
+    },
+    "timelineTitle": {
+      "en": "23-Year Revelation Timeline",
+      "roman": "23 Saala Nuzool-e-Wahi Timeline",
+      "ur": "تئیس سالہ نزولِ وحی کی ٹائم لائن"
+    },
+    "simulatedAudioNote": {
+      "en": "Simulated recitation pace",
+      "roman": "Simulated tilawat raftar",
+      "ur": "فرضی تلاوت رفتار"
+    },
+    "creditsLabel": {
+      "en": "Credits",
+      "roman": "Credits",
+      "ur": "ماخذ"
+    },
+    "providerAttribution": "Quran data provided by Quran Foundation."
+  }
+}

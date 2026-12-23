@@ -1,0 +1,224 @@
+{
+  "id": 93,
+  "slug": "ad-duha",
+  "eraTheme": "makki",
+  "title": {
+    "en": "Surah Ad-Duha",
+    "roman": "Surah Ad-Duha",
+    "ur": "سورۃ الضحیٰ"
+  },
+  "arabicName": "سورة الضحى",
+  "ayahCount": 11,
+  "headerEraSubtitle": {
+    "en": "Early Makkah · 11 Ayahs",
+    "roman": "Ibtidai Makkah · 11 Ayat",
+    "ur": "ابتدائی مکہ · ۱۱ آیات"
+  },
+  "romanUrduLocal": {},
+  "revelationEra": {
+    "phase": {
+      "en": "Early Makkah",
+      "roman": "Ibtidai Makkah",
+      "ur": "ابتدائی مکی دور"
+    },
+    "periodLabel": {
+      "en": "Early Makkah • Pause in Revelation",
+      "roman": "Ibtidai Makkah • Waqfa-e-Wahi",
+      "ur": "ابتدائی مکہ • وقفۂ وحی"
+    },
+    "startYearLabel": "610 CE",
+    "midYearLabel": "622 CE",
+    "endYearLabel": "632 CE",
+    "timelinePositionPercent": 18,
+    "historicalNote": {
+      "en": "Placed within the Early Makki revelation phase (no single exact year assumed; verify classical Seerah chronology from your chosen scholarly source).",
+      "roman": "Yeh Surah Ibtidai Makki daur se taluq rakhti hai (kisi ek mutayyan saal ka dawa nahi; mustanad Seerah masadir se tasdeeq karein).",
+      "ur": "یہ سورت ابتدائی مکی دورِ نزول سے تعلق رکھتی ہے (کسی ایک متعین سال کا دعویٰ نہیں؛ مستند سیرت و تفسیر کے مصادر سے تصدیق کریں)۔"
+    }
+  },
+  "moods": [
+    {
+      "en": "Hope",
+      "roman": "Umeed",
+      "ur": "امید"
+    },
+    {
+      "en": "Comfort",
+      "roman": "Tasalli",
+      "ur": "تسلی"
+    }
+  ],
+  "bismillahPlaceholder": "بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ",
+  "storyCard": {
+    "triggerLabel": {
+      "en": "Why was this revealed?",
+      "roman": "Shan-e-Nuzool kya hai?",
+      "ur": "شانِ نزول کیا ہے؟"
+    },
+    "contextTitle": {
+      "en": "Context of Revelation",
+      "roman": "Pas-e-Manzar aur Shan-e-Nuzool",
+      "ur": "پسِ منظر اور شانِ نزول"
+    },
+    "eraPill": {
+      "en": "Early Makkah",
+      "roman": "Ibtidai Makkah",
+      "ur": "ابتدائی مکہ"
+    },
+    "moodPill": {
+      "en": "Reassurance",
+      "roman": "Diljoi aur Tasalli",
+      "ur": "دلجوئی اور تسلی"
+    },
+    "summary": {
+      "en": "Revealed in Early Makkah following a quiet pause in revelation, offering gentle reassurance and reminding the heart that light returns after stillness.",
+      "roman": "Ibtidai Makki daur mein wahi ke waqfe ke baad nazil hui, jo narm diljoi aur umeed ka paigham deti hai ke khamoshi ke baad roshni zaroor laut'ti hai.",
+      "ur": "ابتدائی مکی دور میں وحی کے ایک خاموش وقفے کے بعد نازل ہوئی، جو نرمی، دلجوئی اور اس یقین کا پیغام دیتی ہے کہ سکوت کے بعد روشنی ضرور لوٹتی ہے۔"
+    },
+    "primaryCta": {
+      "en": "Read Full Tafsir",
+      "roman": "Mukammal Tafsir Parhein",
+      "ur": "مکمل تفسیر پڑھیں"
+    },
+    "secondaryCta": {
+      "en": "Open Timeline",
+      "roman": "Timeline Kholein",
+      "ur": "ٹائم لائن کھولیں"
+    }
+  },
+  "tafsirFallback": {
+    "title": {
+      "en": "Full Tafsir • Surah Ad-Duha",
+      "roman": "Mukammal Tafsir • Surah Ad-Duha",
+      "ur": "مکمل تفسیر • سورۃ الضحیٰ"
+    },
+    "setupNote": {
+      "en": "Connect your Quran Foundation API credentials in .env.local to load live verified chapter commentary and verse tafsir via /api/surah/93.",
+      "roman": "Live mustanad tafsir aur chapter commentary load karne ke liye .env.local mein Quran Foundation API credentials shamil karein.",
+      "ur": "مستند تفسیر اور سورت کا تعارف لوڈ کرنے کے لیے .env.local میں قرآن فاؤنڈیشن کی اے پی آئی تفصیلات شامل کریں۔"
+    },
+    "sections": [
+      {
+        "id": "overview",
+        "heading": {
+          "en": "Theme & Historical Setting",
+          "roman": "Markazi Mauzu aur Tareekhi Pas-e-Manzar",
+          "ur": "مرکزی موضوع اور تاریخی پسِ منظر"
+        },
+        "body": {
+          "en": "Awaiting live Quran Foundation chapter commentary (/chapters/93/info). Once QF_CLIENT_ID and QF_CLIENT_SECRET are configured in .env.local, verified commentary will appear here automatically.",
+          "roman": "Live Quran Foundation chapter commentary (/chapters/93/info) ka intezar hai. .env.local configure hote hi mustanad tafsir yahan zahir hogi.",
+          "ur": "قرآن فاؤنڈیشن کی مستند تفسیر (/chapters/93/info) کا انتظار ہے۔ .env.local سیٹ کرنے پر متن خودکار طور پر یہاں ظاہر ہوگا۔"
+        }
+      },
+      {
+        "id": "ayah-notes",
+        "heading": {
+          "en": "Verse-by-Verse Commentary",
+          "roman": "Ayat ba Ayat Tafsir",
+          "ur": "آیت بہ آیت تشریح"
+        },
+        "body": {
+          "en": "Verse-level tafsir is fetched dynamically on the server from apis.quran.foundation/content/api/v4 and cached for 7 days without committing API text into source control.",
+          "roman": "Ayat ki tafsir server par apis.quran.foundation/content/api/v4 se live fetch aur 7 din ke liye cache ki jati hai.",
+          "ur": "آیات کی تفسیر سرور پر قرآن فاؤنڈیشن اے پی آئی سے لائیو حاصل کی جاتی ہے اور سات دن کے لیے محفوظ رکھی جاتی ہے۔"
+        }
+      }
+    ]
+  },
+  "timelinePhases": [
+    {
+      "id": "early-makkah",
+      "positionPercent": 18,
+      "label": {
+        "en": "Early Makkah",
+        "roman": "Ibtidai Makkah",
+        "ur": "ابتدائی مکی دور"
+      },
+      "spanLabel": {
+        "en": "Phase I",
+        "roman": "Marhala I",
+        "ur": "مرحلہ اوّل"
+      },
+      "description": {
+        "en": "Active phase for Surah Ad-Duha during the early years in Makkah following a brief pause in revelation.",
+        "roman": "Surah Ad-Duha ka faal marhala, ibtidai Makki daur mein wahi ke waqfe ke dauran.",
+        "ur": "سورۃ الضحیٰ کا فعال مرحلہ، ابتدائی مکی دور میں وحی کے وقفے کے دوران۔"
+      },
+      "isActive": true
+    },
+    {
+      "id": "middle-late-makkah",
+      "positionPercent": 46,
+      "label": {
+        "en": "Middle & Late Makkah",
+        "roman": "Wasti o Aakhiri Makkah",
+        "ur": "وسطی و آخری مکی دور"
+      },
+      "spanLabel": {
+        "en": "Phase II–III",
+        "roman": "Marhala II–III",
+        "ur": "مرحلہ دوم و سوم"
+      },
+      "description": {
+        "en": "Covers post-Hijrah Madani chapters.",
+        "roman": "Hijrat ke baad Madani Suraton ka daur.",
+        "ur": "ہجرت کے بعد مدنی سورتوں کا دور۔"
+      },
+      "isActive": false
+    },
+    {
+      "id": "madinah",
+      "positionPercent": 80,
+      "label": {
+        "en": "Madinah Era",
+        "roman": "Madani Daur",
+        "ur": "مدنی دور"
+      },
+      "spanLabel": {
+        "en": "Madani",
+        "roman": "Madani",
+        "ur": "مدنی دور"
+      },
+      "description": {
+        "en": "Covers post-Hijrah Madani chapters.",
+        "roman": "Hijrat ke baad Madani Suraton ka daur.",
+        "ur": "ہجرت کے بعد مدنی سورتوں کا دور۔"
+      },
+      "isActive": false
+    }
+  ],
+  "ui": {
+    "readerTab": {
+      "en": "Reader",
+      "roman": "Reader",
+      "ur": "تلاوت"
+    },
+    "ayahLabel": {
+      "en": "Ayah",
+      "roman": "Ayah",
+      "ur": "آیت"
+    },
+    "closeLabel": {
+      "en": "Close",
+      "roman": "Band karein",
+      "ur": "بند کریں"
+    },
+    "timelineTitle": {
+      "en": "23-Year Revelation Timeline",
+      "roman": "23 Saala Nuzool-e-Wahi Timeline",
+      "ur": "تئیس سالہ نزولِ وحی کی ٹائم لائن"
+    },
+    "simulatedAudioNote": {
+      "en": "Simulated recitation pace (configure QF API for live audio)",
+      "roman": "Simulated tilawat raftar (live audio ke liye QF API set karein)",
+      "ur": "فرضی تلاوت رفتار (لائیو آڈیو کے لیے اے پی آئی سیٹ کریں)"
+    },
+    "creditsLabel": {
+      "en": "Credits",
+      "roman": "Credits",
+      "ur": "ماخذ"
+    },
+    "providerAttribution": "Quran data provided by Quran Foundation."
+  }
+}

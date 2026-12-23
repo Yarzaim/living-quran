@@ -1,0 +1,181 @@
+{
+  "needsScholarReview": true,
+  "moments": [
+    {
+      "id": "overwhelmed",
+      "title": {
+        "en": "Overwhelmed",
+        "roman": "Bechaini / Bojh",
+        "ur": "بے چینی اور بوجھ"
+      },
+      "subtitle": {
+        "en": "When life feels heavier than you can carry",
+        "roman": "Jab zindagi ka bojh sambhalna mushkil lage",
+        "ur": "جب زندگی کا بوجھ برداشت سے باہر لگے"
+      },
+      "surahId": 2,
+      "ayahNumber": 286,
+      "verseKey": "2:286",
+      "preliveAvailable": true,
+      "comfortNote": {
+        "en": "Allah reminds the weary heart that He never places a burden beyond a soul's capacity—and immediately teaches us to ask for gentleness, pardon, and mercy.",
+        "roman": "Allah thake hue dil ko tasalli deta hai ke Woh kisi jaan par us ki taqat se zyada bojh nahi dalta—aur sath hi maafi aur aasani ki dua sikhata hai.",
+        "ur": "اللہ تھکے ہوئے دل کو تسلی دیتا ہے کہ وہ کسی جان پر اس کی طاقت سے زیادہ بوجھ نہیں ڈالتا، اور ساتھ ہی نرمی، معافی اور رحمت کی دعا سکھاتا ہے۔"
+      }
+    },
+    {
+      "id": "alone",
+      "title": {
+        "en": "Feeling Alone",
+        "roman": "Akela Pan",
+        "ur": "تنہائی کا احساس"
+      },
+      "subtitle": {
+        "en": "When you wonder if anyone truly hears you",
+        "roman": "Jab lage ke koi aap ki baat nahi sun raha",
+        "ur": "جب لگے کہ کوئی آپ کی پکار نہیں سن رہا"
+      },
+      "surahId": 2,
+      "ayahNumber": 186,
+      "verseKey": "2:186",
+      "preliveAvailable": true,
+      "comfortNote": {
+        "en": "Without even an intermediary word, Allah says directly: 'I am near.' Every quiet whisper from a sincere heart is answered by the One closest to you.",
+        "roman": "Allah barah-e-rast farmata hai: 'Main qareeb hoon.' Dil ki har khamosh pukar ko aap ka Rab sunta aur jawab deta hai.",
+        "ur": "اللہ براہِ راست فرماتا ہے: ’میں قریب ہوں۔‘ دل کی ہر خاموش پکار کو آپ کا رب سنتا اور قبول فرماتا ہے۔"
+      }
+    },
+    {
+      "id": "patience",
+      "title": {
+        "en": "Need Patience",
+        "roman": "Sabr Ki Zaroorat",
+        "ur": "صبر کی ضرورت"
+      },
+      "subtitle": {
+        "en": "Standing steady through delay or testing",
+        "roman": "Aazmaish ya intezar mein sabit-qadam rehna",
+        "ur": "آزمائش یا انتظار میں ثابت قدم رہنا"
+      },
+      "surahId": 2,
+      "ayahNumber": 153,
+      "verseKey": "2:153",
+      "preliveAvailable": true,
+      "comfortNote": {
+        "en": "Patience is not passive silence—it is anchored by prayer and the quiet promise that Allah Himself is with those who persevere.",
+        "roman": "Sabr sirf khamoshi nahi, balke namaz aur is yaqeen ka sahara hai ke Allah sabr karne walon ke sath hai.",
+        "ur": "صبر صرف خاموشی نہیں بلکہ نماز اور اس یقین کا سہارا ہے کہ اللہ صبر کرنے والوں کے ساتھ ہے۔"
+      }
+    },
+    {
+      "id": "gratitude",
+      "title": {
+        "en": "Gratitude",
+        "roman": "Shukar",
+        "ur": "شکر گزاری"
+      },
+      "subtitle": {
+        "en": "Remembering Him in calm and blessing",
+        "roman": "Nemat aur sukoon mein Rab ko yaad rakhna",
+        "ur": "نعمت اور سکون میں رب کو یاد رکھنا"
+      },
+      "surahId": 2,
+      "ayahNumber": 152,
+      "verseKey": "2:152",
+      "preliveAvailable": true,
+      "comfortNote": {
+        "en": "A brief, breathtaking promise: remember Allah in your moments of life, and the Lord of all worlds remembers you.",
+        "roman": "Ek mukhtasar magar azeem wada: tum Mujhe yaad rakho, Main tumhein yaad rakhunga.",
+        "ur": "ایک مختصر مگر عظیم وعدہ: تم مجھے یاد رکھو، میں تمہیں یاد رکھوں گا اور میرا شکر ادا کرو۔"
+      }
+    },
+    {
+      "id": "direction",
+      "title": {
+        "en": "Need Direction",
+        "roman": "Hidayat Ki Talash",
+        "ur": "ہدایت کی تلاش"
+      },
+      "subtitle": {
+        "en": "At a crossroads, unsure which step is right",
+        "roman": "Jab rasta samajh na aa raha ho",
+        "ur": "جب راستہ واضح نہ ہو رہا ہو"
+      },
+      "surahId": 1,
+      "ayahNumber": 6,
+      "verseKey": "1:6",
+      "preliveAvailable": true,
+      "comfortNote": {
+        "en": "Even after knowing the truth, a believer asks for guidance every single day—because clarity is a living gift renewed one step at a time.",
+        "roman": "Momin har roz har namaz mein seedhe raste ki dua mangta hai, kyunke hidayat har qadam par nayi roshni hai.",
+        "ur": "مومن ہر روز ہر نماز میں صراطِ مستقیم کی دعا مانگتا ہے، کیونکہ ہدایت ہر قدم پر نئی روشنی ہے۔"
+      }
+    },
+    {
+      "id": "tawbah",
+      "title": {
+        "en": "Seeking Forgiveness",
+        "roman": "Tawbah aur Maafi",
+        "ur": "توبہ اور مغفرت"
+      },
+      "subtitle": {
+        "en": "Returning home after slipping",
+        "roman": "Ghalti ke baad dobara Rab ki taraf lautna",
+        "ur": "لغزش کے بعد دوبارہ رب کی طرف لوٹنا"
+      },
+      "surahId": 2,
+      "ayahNumber": 37,
+      "verseKey": "2:37",
+      "preliveAvailable": true,
+      "comfortNote": {
+        "en": "When Adam slipped, Allah Himself taught him the words of repentance and turned to him in mercy—showing that returning to Allah is always welcomed by the Most Merciful.",
+        "roman": "Jab Hazrat Adam عليه السلام se laghzish hui to Allah ne khud unhein tawbah ke kalimaat sikhaye aur un ki tawbah qubool farmai—Allah har lautne wale par meharban hai.",
+        "ur": "جب حضرت آدم علیہ السلام سے لغزش ہوئی تو اللہ نے خود انہیں توبہ کے کلمات سکھائے اور ان کی توبہ قبول فرمائی؛ اللہ کی طرف پلٹنا ہمیشہ رحمت سے قبول کیا جاتا ہے۔"
+      }
+    },
+    {
+      "id": "tawbah-zumar",
+      "title": {
+        "en": "Never Despair of Mercy",
+        "roman": "Rehmat Se Na-Umeed Na Hon",
+        "ur": "اللہ کی رحمت سے مایوس نہ ہوں"
+      },
+      "subtitle": {
+        "en": "Surah Az-Zumar (Production)",
+        "roman": "Surah Az-Zumar (Production)",
+        "ur": "سورۃ الزمر (پروڈکشن)"
+      },
+      "surahId": 39,
+      "ayahNumber": 53,
+      "verseKey": "39:53",
+      "preliveAvailable": false,
+      "comfortNote": {
+        "en": "A direct call to every heart weighed down by past mistakes: never despair of Allah's mercy, for He forgives sins altogether.",
+        "roman": "Har us dil ke liye paigham jo pichhli ghaltiyon se bojh mehsoos kare: Allah ki rehmat se kabhi mayus na hon.",
+        "ur": "ہر اس دل کے لیے براہِ راست تسلی جو گزشتہ خطاؤں سے بوجھل ہو: اللہ کی رحمت سے کبھی مایوس نہ ہوں۔"
+      }
+    },
+    {
+      "id": "reassurance-duha",
+      "title": {
+        "en": "When Silence Hurts",
+        "roman": "Jab Khamoshi Sataye",
+        "ur": "جب خاموشی دل کو بے چین کرے"
+      },
+      "subtitle": {
+        "en": "Surah Ad-Duha (Production)",
+        "roman": "Surah Ad-Duha (Production)",
+        "ur": "سورۃ الضحیٰ (پروڈکشن)"
+      },
+      "surahId": 93,
+      "ayahNumber": 3,
+      "verseKey": "93:3",
+      "preliveAvailable": false,
+      "comfortNote": {
+        "en": "Revealed after a quiet pause in revelation to reassure the Prophet ﷺ that his Lord had neither forsaken him nor been displeased.",
+        "roman": "Waqfa-e-Wahi ke baad nazil hui taake Nabi ﷺ ko tasalli di jaye ke un ke Rab ne unhein nahi chhora.",
+        "ur": "وقفۂ وحی کے بعد نازل ہوئی تاکہ نبی ﷺ کو تسلی دی جائے کہ آپ کے رب نے آپ کو نہیں چھوڑا۔"
+      }
+    }
+  ]
+}

@@ -1,0 +1,403 @@
+if (typeof window !== "undefined") {
+  throw new Error("src/lib/quran-foundation.ts must only be imported on the server.");
+}
+
+export type QfEnvironment = "production" | "prelive";
+export type QfFailureStep = "oauth2_token" | "content_api";
+
+const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
+const TOKEN_REFRESH_BUFFER_MS = 60 * 1000; // Refresh 60s before 3,600s expiry
+const MAX_429_RETRIES = 3;
+const MAX_RESPONSE_CACHE_ENTRIES = 200;
+
+interface CachedToken {
+  accessToken: string;
+  expiresAt: number;
+  scope: string;
+}
+
+interface CacheEntry<T> {
+  data: T;
+  cachedAt: number;
+  expiresAt: number;
+}
+
+export class QfConfigError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "QfConfigError";
+  }
+}
+
+export interface QfSafeDiagnostic {
+  step: QfFailureStep;
+  status: number;
+  errorCode?: string;
+  scopeHint?: string;
+  environment: QfEnvironment;
+  endpoint?: string;
+}
+
+export class QfApiError extends Error {
+  status: number;
+  step: QfFailureStep;
+  errorCode?: string;
+  scopeHint?: string;
+  environment: QfEnvironment;
+  endpoint?: string;
+
+  constructor(
+    message: string,
+    options: {
+      status: number;
+      step: QfFailureStep;
+      environment: QfEnvironment;
+      errorCode?: string;
+      scopeHint?: string;
+      endpoint?: string;
+    }
+  ) {
+    super(message);
+    this.name = "QfApiError";
+    this.status = options.status;
+    this.step = options.step;
+    this.environment = options.environment;
+    this.errorCode = options.errorCode;
+    this.scopeHint = options.scopeHint;
+    this.endpoint = options.endpoint;
+  }
+
+  toSafePayload(): QfSafeDiagnostic {
+    return {
+      step: this.step,
+      status: this.status,
+      ...(this.errorCode ? { errorCode: this.errorCode } : {}),
+      ...(this.scopeHint ? { scopeHint: this.scopeHint } : {}),
+      environment: this.environment,
+      ...(this.endpoint ? { endpoint: this.endpoint } : {}),
+    };
+  }
+}
+
+// Persist caches across Next.js dev HMR reloads using globalThis
+const globalForQf = globalThis as unknown as {
+  __qfTokenCache?: Map<string, CachedToken>;
+  __qfResponseCache?: Map<string, CacheEntry<unknown>>;
+};
+
+const tokenCache = globalForQf.__qfTokenCache ?? new Map<string, CachedToken>();
+const responseCache = globalForQf.__qfResponseCache ?? new Map<string, CacheEntry<unknown>>();
+
+if (!globalForQf.__qfTokenCache) globalForQf.__qfTokenCache = tokenCache;
+if (!globalForQf.__qfResponseCache) globalForQf.__qfResponseCache = responseCache;
+
+function sanitizeEnvValue(value: string | undefined): string {
+  if (!value) return "";
+  const trimmed = value.trim();
+  if (
+    (trimmed.startsWith('"') && trimmed.endsWith('"')) ||
+    (trimmed.startsWith("'") && trimmed.endsWith("'"))
+  ) {
+    return trimmed.slice(1, -1).trim();
+  }
+  return trimmed;
+}
+
+export function getQfConfig() {
+  const clientId = sanitizeEnvValue(process.env.QF_CLIENT_ID);
+  const clientSecret = sanitizeEnvValue(process.env.QF_CLIENT_SECRET);
+  const rawEnv = (sanitizeEnvValue(process.env.QF_ENV).toLowerCase() || "production") as QfEnvironment;
+  const env: QfEnvironment = rawEnv === "prelive" ? "prelive" : "production";
+  const scopes =
+    sanitizeEnvValue(process.env.QF_CONTENT_SCOPES) ||
+    "content.quran.read content.translations.read content.tafsirs.read content.audio.read content.metadata.read";
+
+  const rawFallback = sanitizeEnvValue(process.env.DATA_FALLBACK_MODE).toLowerCase();
+  const fallbackMode: "alquran_cloud" | null =
+    rawFallback === "alquran_cloud" ? "alquran_cloud" : null;
+
+  const authBaseUrl =
+    env === "prelive"
+      ? "https://prelive-oauth2.quran.foundation"
+      : "https://oauth2.quran.foundation";
+
+  const apiBaseUrl =
+    env === "prelive"
+      ? "https://apis-prelive.quran.foundation/content/api/v4"
+      : "https://apis.quran.foundation/content/api/v4";
+
+  return {
+    clientId,
+    clientSecret,
+    env,
+    scopes,
+    fallbackMode,
+    authBaseUrl,
+    apiBaseUrl,
+    isConfigured: Boolean(clientId && clientSecret),
+    hasPartialCredentials: Boolean((clientId && !clientSecret) || (!clientId && clientSecret)),
+  };
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+/**
+ * Safely parses OAuth2 / API error code without leaking secrets, tokens, or raw headers.
+ */
+function parseSafeErrorInfo(rawBody: string): { code?: string; description?: string } {
+  try {
+    const parsed = JSON.parse(rawBody) as {
+      error?: string;
+      error_description?: string;
+      message?: string;
+    };
+    const code = typeof parsed.error === "string" ? parsed.error : undefined;
+    const description =
+      typeof parsed.error_description === "string"
+        ? parsed.error_description
+        : typeof parsed.message === "string"
+        ? parsed.message
+        : undefined;
+    return { code, description };
+  } catch {
+    return {};
+  }
+}
+
+function buildScopeHint(
+  step: QfFailureStep,
+  status: number,
+  errorCode: string | undefined,
+  scopes: string,
+  env: QfEnvironment
+): string | undefined {
+  if (errorCode === "invalid_scope") {
+    return `OAuth2 rejected QF_CONTENT_SCOPES="${scopes}" in ${env}. Verify the exact granular scopes approved for your app in the Quran Foundation Developer Portal (e.g. content.quran.read or legacy content).`;
+  }
+  if (step === "oauth2_token" && (status === 401 || errorCode === "invalid_client")) {
+    return `Verify QF_CLIENT_ID, QF_CLIENT_SECRET, and that QF_ENV="${env}" matches the environment where these credentials were issued (never mix prelive and production credentials).`;
+  }
+  if (step === "content_api" && status === 403) {
+    return `Access forbidden for QF_CONTENT_SCOPES="${scopes}". Ensure your app has been granted the required granular Content API scopes for this endpoint.`;
+  }
+  if (step === "content_api" && status === 401) {
+    return `Content API rejected the access token after retry. Confirm QF_ENV="${env}" matches your OAuth2 credentials.`;
+  }
+  return undefined;
+}
+
+/**
+ * Obtains and caches an OAuth2 Client Credentials access token (3,600s lifespan)
+ * from the official Quran Foundation OAuth2 server using granular scopes.
+ */
+async function getAccessToken(forceRefresh = false): Promise<string> {
+  const { clientId, clientSecret, env, scopes, authBaseUrl, isConfigured } = getQfConfig();
+
+  if (!isConfigured) {
+    throw new QfConfigError(
+      "Missing QF_CLIENT_ID or QF_CLIENT_SECRET in server environment (.env.local)."
+    );
+  }
+
+  const cacheKey = `${env}:${clientId}:${scopes}`;
+  const existing = tokenCache.get(cacheKey);
+  const now = Date.now();
+
+  if (!forceRefresh && existing && now < existing.expiresAt - TOKEN_REFRESH_BUFFER_MS) {
+    return existing.accessToken;
+  }
+
+  // RFC 6749 §2.3.1 client_secret_basic encoding (no duplicate client_id/secret in body)
+  const basicAuth = Buffer.from(
+    `${encodeURIComponent(clientId)}:${encodeURIComponent(clientSecret)}`
+  ).toString("base64");
+  const body = new URLSearchParams({
+    grant_type: "client_credentials",
+    scope: scopes,
+  });
+
+  const tokenRes = await fetch(`${authBaseUrl}/oauth2/token`, {
+    method: "POST",
+    headers: {
+      Authorization: `Basic ${basicAuth}`,
+      "Content-Type": "application/x-www-form-urlencoded",
+      Accept: "application/json",
+    },
+    body: body.toString(),
+    cache: "no-store",
+  });
+
+  if (!tokenRes.ok) {
+    const rawBody = await tokenRes.text().catch(() => "");
+    const { code } = parseSafeErrorInfo(rawBody);
+    const scopeHint = buildScopeHint("oauth2_token", tokenRes.status, code, scopes, env);
+
+    throw new QfApiError(
+      `Quran Foundation OAuth2 token request failed (HTTP ${tokenRes.status}${
+        code ? `: ${code}` : ""
+      }).`,
+      {
+        status: tokenRes.status,
+        step: "oauth2_token",
+        environment: env,
+        errorCode: code,
+        scopeHint,
+        endpoint: "/oauth2/token",
+      }
+    );
+  }
+
+  const json = (await tokenRes.json()) as {
+    access_token?: string;
+    expires_in?: number;
+    scope?: string;
+  };
+
+  if (!json.access_token) {
+    throw new QfApiError("Quran Foundation OAuth2 response missing access_token.", {
+      status: 502,
+      step: "oauth2_token",
+      environment: env,
+      endpoint: "/oauth2/token",
+    });
+  }
+
+  const expiresInSec = typeof json.expires_in === "number" ? json.expires_in : 3600;
+  const cached: CachedToken = {
+    accessToken: json.access_token,
+    expiresAt: now + expiresInSec * 1000,
+    scope: json.scope ?? scopes,
+  };
+
+  tokenCache.set(cacheKey, cached);
+  return cached.accessToken;
+}
+
+/**
+ * Fetches JSON from Quran Foundation Content API v4 with:
+ * - Official x-auth-token + x-client-id headers
+ * - Server-side 7-day TTL caching (never committed to git)
+ * - Automatic HTTP 401 token invalidation & single retry
+ * - Automatic HTTP 429 Retry-After / exponential backoff
+ */
+export async function qfFetchJson<T>(
+  endpointPath: string,
+  options?: {
+    ttlMs?: number;
+    bypassCache?: boolean;
+  }
+): Promise<{ data: T; cachedAt: string; fromCache: boolean }> {
+  const { clientId, env, scopes, apiBaseUrl, isConfigured } = getQfConfig();
+
+  if (!isConfigured) {
+    throw new QfConfigError(
+      "Missing QF_CLIENT_ID or QF_CLIENT_SECRET in server environment (.env.local)."
+    );
+  }
+
+  const normalizedPath = endpointPath.startsWith("/") ? endpointPath : `/${endpointPath}`;
+  const cacheKey = `${env}:${normalizedPath}`;
+  const ttlMs = options?.ttlMs ?? SEVEN_DAYS_MS;
+
+  if (!options?.bypassCache) {
+    const cached = responseCache.get(cacheKey) as CacheEntry<T> | undefined;
+    if (cached && Date.now() < cached.expiresAt) {
+      return {
+        data: cached.data,
+        cachedAt: new Date(cached.cachedAt).toISOString(),
+        fromCache: true,
+      };
+    }
+  }
+
+  let hasRetriedAuth = false;
+  let rateLimitAttempt = 0;
+
+  while (true) {
+    const token = await getAccessToken(hasRetriedAuth);
+    const url = `${apiBaseUrl}${normalizedPath}`;
+
+    const res = await fetch(url, {
+      method: "GET",
+      headers: {
+        "x-auth-token": token,
+        "x-client-id": clientId,
+        Accept: "application/json",
+      },
+      cache: "no-store",
+    });
+
+    // Handle HTTP 401: invalidate token and retry once
+    if (res.status === 401 && !hasRetriedAuth) {
+      hasRetriedAuth = true;
+      continue;
+    }
+
+    // Handle HTTP 429: respect Retry-After header or exponential backoff
+    if (res.status === 429 && rateLimitAttempt < MAX_429_RETRIES) {
+      rateLimitAttempt += 1;
+      const retryAfterHeader = res.headers.get("retry-after");
+      const retryAfterSec = retryAfterHeader ? Number.parseFloat(retryAfterHeader) : Number.NaN;
+      const delayMs = Number.isFinite(retryAfterSec)
+        ? Math.min(10_000, Math.max(250, retryAfterSec * 1000))
+        : 500 * 2 ** (rateLimitAttempt - 1);
+      await sleep(delayMs);
+      continue;
+    }
+
+    if (!res.ok) {
+      const rawBody = await res.text().catch(() => "");
+      const { code } = parseSafeErrorInfo(rawBody);
+      const cleanPath = normalizedPath.split("?")[0];
+      const scopeHint = buildScopeHint("content_api", res.status, code, scopes, env);
+
+      throw new QfApiError(
+        `Quran Foundation Content API failed (HTTP ${res.status}${
+          code ? `: ${code}` : ""
+        }) on ${cleanPath}.`,
+        {
+          status: res.status,
+          step: "content_api",
+          environment: env,
+          errorCode: code,
+          scopeHint,
+          endpoint: cleanPath,
+        }
+      );
+    }
+
+    const data = (await res.json()) as T;
+    const now = Date.now();
+
+    // Purge expired entries and cap cache size to prevent unbounded memory growth (e.g. /api/search)
+    if (responseCache.size >= MAX_RESPONSE_CACHE_ENTRIES) {
+      for (const [k, entry] of responseCache.entries()) {
+        if (now >= entry.expiresAt) {
+          responseCache.delete(k);
+        }
+      }
+      while (responseCache.size >= MAX_RESPONSE_CACHE_ENTRIES) {
+        const oldestKey = responseCache.keys().next().value;
+        if (oldestKey === undefined) break;
+        responseCache.delete(oldestKey);
+      }
+    }
+
+    responseCache.set(cacheKey, {
+      data,
+      cachedAt: now,
+      expiresAt: now + ttlMs,
+    });
+
+    return {
+      data,
+      cachedAt: new Date(now).toISOString(),
+      fromCache: false,
+    };
+  }
+}
+
+export const QF_CACHE_CONTROL_HEADER =
+  "public, s-maxage=604800, stale-while-revalidate=86400";
