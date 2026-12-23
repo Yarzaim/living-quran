@@ -45,7 +45,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#0B0D12",
+  themeColor: "#0E111A",
   width: "device-width",
   initialScale: 1,
 };
@@ -60,7 +60,7 @@ export default function RootLayout({
       lang="en"
       className={`${inter.variable} ${plusJakarta.variable} ${amiri.variable} ${notoNastaliqUrdu.variable} dark`}
     >
-      <body className="font-sans bg-[#07080B] text-[#F5F2EB] antialiased selection:bg-gold-400/25 selection:text-gold-100">
+      <body className="font-sans bg-[var(--bg-outer)] text-[var(--text)] antialiased selection:bg-[var(--accent-soft)] selection:text-[var(--text)]">
         {children}
       </body>
     </html>

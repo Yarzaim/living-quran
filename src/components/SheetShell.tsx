@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, type ReactNode } from "react";
 import { AnimatePresence, motion, type PanInfo } from "framer-motion";
+import { X } from "lucide-react";
 import { useSettings } from "@/context/SettingsContext";
 
 interface SheetShellProps {
@@ -11,17 +12,26 @@ interface SheetShellProps {
   subtitle?: string;
   fullHeight?: boolean;
   doneLabel?: string;
+  showFooter?: boolean;
   dir?: "ltr" | "rtl";
   zIndexClass?: string;
   children: ReactNode;
 }
 
+const FOCUSABLE_SELECTOR = [
+  "a[href]",
+  "button:not([disabled])",
+  "input:not([disabled])",
+  "select:not([disabled])",
+  "textarea:not([disabled])",
+  '[tabindex]:not([tabindex="-1"])',
+].join(",");
+
 /**
- * Reusable thumb-first bottom-anchored glass sheet:
- * - Uniform full-screen backdrop-blur-md overlay
- * - Top drag handle with Framer Motion swipe-down dismissal
- * - Escape key dismissal + basic focus management (focus dialog on open, restore on close)
- * - Thumb-reachable bottom Done/Close bar
+ * Accessible bottom sheet (Phase 1 design system):
+ * - Token-only styling across Dark, Parchment, and Madani
+ * - True keyboard focus trap (Tab / Shift+Tab) + Escape dismissal + focus restore
+ * - 44px touch targets, 8px spacing grid, respects reduced motion
  */
 export function SheetShell({
   isOpen,
@@ -29,7 +39,8 @@ export function SheetShell({
   title,
   subtitle,
   fullHeight = false,
-  doneLabel = "Done",
+  doneLabel = "Close",
+  showFooter = false,
   dir = "ltr",
   zIndexClass = "z-40",
   children,
@@ -45,12 +56,8 @@ export function SheetShell({
     previousFocusRef.current =
       document.activeElement instanceof HTMLElement ? document.activeElement : null;
 
-    // Focus dialog container cleanly after mount without fighting autoFocus inputs
     const raf = window.requestAnimationFrame(() => {
-      if (
-        dialogRef.current &&
-        !dialogRef.current.contains(document.activeElement)
-      ) {
+      if (dialogRef.current && !dialogRef.current.contains(document.activeElement)) {
         dialogRef.current.focus({ preventScroll: true });
       }
     });
@@ -59,6 +66,33 @@ export function SheetShell({
       if (e.key === "Escape") {
         e.stopPropagation();
         onClose();
+        return;
+      }
+
+      if (e.key === "Tab" && dialogRef.current) {
+        const focusables = Array.from(
+          dialogRef.current.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)
+        ).filter((el) => el.offsetParent !== null);
+
+        if (focusables.length === 0) {
+          e.preventDefault();
+          dialogRef.current.focus();
+          return;
+        }
+
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        const active = document.activeElement;
+
+        if (e.shiftKey) {
+          if (active === first || active === dialogRef.current) {
+            e.preventDefault();
+            last.focus();
+          }
+        } else if (active === last) {
+          e.preventDefault();
+          first.focus();
+        }
       }
     };
 
@@ -82,17 +116,17 @@ export function SheetShell({
     <AnimatePresence>
       {isOpen && (
         <div className={`absolute inset-0 ${zIndexClass} flex flex-col justify-end`}>
-          {/* Uniform Full-Screen Backdrop Blur + Dim */}
+          {/* Scrim Backdrop */}
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: reduced ? 0 : 0.22 }}
+            transition={{ duration: reduced ? 0 : 0.18 }}
             onClick={onClose}
-            className="absolute inset-0 bg-black/50 backdrop-blur-md"
+            className="absolute inset-0 bg-[var(--overlay)]"
           />
 
-          {/* Bottom-Anchored Frosted Sheet */}
+          {/* Bottom Sheet Surface */}
           <motion.section
             ref={dialogRef}
             tabIndex={-1}
@@ -101,72 +135,85 @@ export function SheetShell({
             aria-label={title}
             drag={reduced ? false : "y"}
             dragConstraints={{ top: 0, bottom: 0 }}
-            dragElastic={{ top: 0.04, bottom: 0.5 }}
+            dragElastic={{ top: 0.04, bottom: 0.45 }}
             onDragEnd={handleDragEnd}
             initial={reduced ? { opacity: 0 } : { y: "100%" }}
             animate={reduced ? { opacity: 1 } : { y: 0 }}
             exit={reduced ? { opacity: 0 } : { y: "100%" }}
             transition={
               reduced
-                ? { duration: 0.12 }
-                : { type: "spring", damping: 32, stiffness: 320 }
+                ? { duration: 0.1 }
+                : { type: "spring", damping: 34, stiffness: 360 }
             }
-            className={`relative z-10 flex flex-col rounded-t-[30px] border-t border-[var(--hairline)] bg-[var(--surface-sheet)] backdrop-blur-2xl shadow-[0_-18px_60px_rgba(0,0,0,0.72)] overflow-hidden focus:outline-none ${
+            className={`relative z-10 flex flex-col rounded-t-3xl border-t border-[var(--hairline)] bg-[var(--surface-elevated)] text-[var(--text)] overflow-hidden focus:outline-none ${
               fullHeight ? "h-[92%]" : "max-h-[84%]"
             }`}
           >
-            {/* Swipe Handle + Clean Header */}
-            <div className="shrink-0 px-6 pt-3 pb-3.5 border-b border-[var(--hairline)] select-none">
-              <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-[var(--handle)]" />
-              <div dir={dir} className="overflow-visible">
-                <h2
-                  className={
-                    dir === "rtl"
-                      ? "urdu-nastaliq text-[18px] font-semibold text-[#F8F3E8]"
-                      : "text-[16px] font-semibold tracking-[-0.015em] text-[#F8F3E8]"
-                  }
-                >
-                  {title}
-                </h2>
-                {subtitle && (
-                  <p
-                    className={`mt-0.5 truncate ${
+            {/* Handle + Header (44px close target) */}
+            <div className="shrink-0 px-4 pt-2 pb-3 border-b border-[var(--hairline)] select-none">
+              <div className="mx-auto mb-2 h-1 w-10 rounded-full bg-[var(--handle)]" />
+              <div
+                dir={dir}
+                className="flex items-center justify-between gap-2 overflow-visible"
+              >
+                <div className="min-w-0 flex-1 overflow-visible">
+                  <h2
+                    className={
                       dir === "rtl"
-                        ? "urdu-nastaliq text-[12.5px] text-white/68"
-                        : "text-[11.5px] text-white/62"
-                    }`}
+                        ? "urdu-nastaliq text-[18px] font-semibold text-[var(--text)]"
+                        : "text-[16px] font-semibold text-[var(--text)] truncate"
+                    }
                   >
-                    {subtitle}
-                  </p>
-                )}
+                    {title}
+                  </h2>
+                  {subtitle && (
+                    <p
+                      className={`mt-0.5 truncate ${
+                        dir === "rtl"
+                          ? "urdu-nastaliq text-[12.5px] text-[var(--muted)]"
+                          : "text-[12px] text-[var(--muted)]"
+                      }`}
+                    >
+                      {subtitle}
+                    </p>
+                  )}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={onClose}
+                  aria-label={doneLabel}
+                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[var(--muted)] hover:text-[var(--text)] hover:bg-[var(--surface)] transition-colors"
+                >
+                  <X className="w-5 h-5" />
+                </button>
               </div>
             </div>
 
             {/* Scrollable Body */}
-            <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar px-6 py-4">
+            <div
+              className={`flex-1 min-h-0 overflow-y-auto no-scrollbar px-4 py-4 ${
+                showFooter ? "" : "pb-[max(1.5rem,env(safe-area-inset-bottom))]"
+              }`}
+            >
               {children}
             </div>
 
-            {/* Thumb-Reachable Bottom Done / Close Bar with Subtle Top Scroll-Fade Lip */}
-            <div
-              dir="ltr"
-              className="relative shrink-0 border-t border-[var(--hairline)] px-5 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] bg-[var(--surface-elevated)] backdrop-blur-xl"
-            >
+            {/* Optional Footer */}
+            {showFooter && (
               <div
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-x-0 -top-6 h-6"
-                style={{
-                  background: "linear-gradient(to top, var(--surface-sheet) 0%, transparent 100%)",
-                }}
-              />
-              <button
-                type="button"
-                onClick={onClose}
-                className="w-full min-h-[48px] rounded-2xl bg-white/[0.06] hover:bg-white/[0.11] active:scale-[0.99] text-[13.5px] font-medium text-[#F5EFE2] transition-all"
+                dir="ltr"
+                className="shrink-0 border-t border-[var(--hairline)] px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] bg-[var(--surface-elevated)]"
               >
-                {doneLabel}
-              </button>
-            </div>
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="w-full min-h-[44px] rounded-xl bg-[var(--surface)] hover:opacity-90 text-[14px] font-medium text-[var(--text)] transition-opacity"
+                >
+                  {doneLabel}
+                </button>
+              </div>
+            )}
           </motion.section>
         </div>
       )}

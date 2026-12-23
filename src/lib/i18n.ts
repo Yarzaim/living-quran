@@ -207,6 +207,43 @@ export interface UiStrings {
   audioClipMode: string;
   saveShareCard: string;
   exportAudioClip: string;
+  // Phase 1+ Rebuild Plain-Language Keys (Sentence Case, EN / Roman / Urdu)
+  startReading: string;
+  ayahForToday: string;
+  allSurahsAndJuz: string;
+  understandYourSalah: string;
+  findByMoment: string;
+  savedAndNotes: string;
+  readOnPrefix: string;
+  dayThisWeek: string;
+  daysThisWeek: string;
+  comingSoon: string;
+  lastReadAyahPrefix: string;
+  notYetScholarReviewed: string;
+  readingDisplayTitle: string;
+  languageLabel: string;
+  languageRomanLabel: string;
+  textSizeLabel: string;
+  themeLabel: string;
+  themeDarkLabel: string;
+  themeParchmentLabel: string;
+  themeMadaniLabel: string;
+  understandLabel: string;
+  understandTabMeaning: string;
+  understandTabTafsir: string;
+  understandTabNote: string;
+  playFromHere: string;
+  saveLabel: string;
+  shareLabel: string;
+  previousWord: string;
+  nextWord: string;
+  tapWordHintOnce: string;
+  settingsGroupReading: string;
+  settingsGroupAudio: string;
+  settingsGroupData: string;
+  advancedLabel: string;
+  backLabel: string;
+  juzTabLabel: string;
 }
 
 const EN_STRINGS: UiStrings = {
@@ -242,9 +279,9 @@ const EN_STRINGS: UiStrings = {
   preliveLiveHint: "Prelive: 1–2 live",
   showAllSurahs: "Show all 114 Surahs",
   showFewerSurahs: "Show fewer Surahs",
-  productionOnly: "Production only",
-  productionShort: "Prod",
-  availableOnProduction: "Available on Production",
+  productionOnly: "Coming soon",
+  productionShort: "Coming soon",
+  availableOnProduction: "Coming soon",
   openInReader: "Open in Reader",
   startsAt: "Starts",
   namazHeading: "Understand Your Daily Salah",
@@ -313,7 +350,7 @@ const EN_STRINGS: UiStrings = {
   privateJournalLabel: "Private Journal",
   savedPrivately: "Saved privately",
   journalPlaceholder: "How did this connect with you today?",
-  draftScholarPending: "Draft · Scholar review pending",
+  draftScholarPending: "Not yet scholar-reviewed",
   chapterOverviewHeading: "Chapter Overview & Context",
   arabicRootHeading: "Arabic Root",
   wordGlossEnTag: "EN gloss",
@@ -400,10 +437,46 @@ const EN_STRINGS: UiStrings = {
   offlineCacheEmpty: "No saved pages yet",
   offlineCacheCount: "saved responses",
   clearLabel: "Clear",
-  textCardMode: "Text Card",
-  audioClipMode: "Audio Clip",
-  saveShareCard: "Save / Share Card",
-  exportAudioClip: "Export Audio Clip",
+  textCardMode: "Image",
+  audioClipMode: "Audio clip",
+  saveShareCard: "Save or share",
+  exportAudioClip: "Export audio clip",
+  startReading: "Start reading",
+  ayahForToday: "Ayah for today",
+  allSurahsAndJuz: "All Surahs and Juz",
+  understandYourSalah: "Understand your Salah",
+  findByMoment: "Find by moment",
+  savedAndNotes: "Saved and notes",
+  readOnPrefix: "Read on",
+  dayThisWeek: "day this week",
+  daysThisWeek: "days this week",
+  comingSoon: "Coming soon",
+  lastReadAyahPrefix: "Last read: ayah",
+  notYetScholarReviewed: "Not yet scholar-reviewed",
+  readingDisplayTitle: "Reading display",
+  languageLabel: "Language",
+  languageRomanLabel: "Roman",
+  textSizeLabel: "Text size",
+  themeLabel: "Theme",
+  themeDarkLabel: "Dark",
+  themeParchmentLabel: "Parchment",
+  themeMadaniLabel: "Madani",
+  understandLabel: "Understand",
+  understandTabMeaning: "Meaning",
+  understandTabTafsir: "Tafsir",
+  understandTabNote: "My note",
+  playFromHere: "Play from here",
+  saveLabel: "Save",
+  shareLabel: "Share",
+  previousWord: "Previous word",
+  nextWord: "Next word",
+  tapWordHintOnce: "Tap any word to see its meaning",
+  settingsGroupReading: "Reading",
+  settingsGroupAudio: "Audio",
+  settingsGroupData: "Your data",
+  advancedLabel: "Advanced",
+  backLabel: "Back",
+  juzTabLabel: "Juz",
 };
 
 const ROMAN_STRINGS: UiStrings = {
@@ -497,7 +570,7 @@ const ROMAN_STRINGS: UiStrings = {
   privateJournalLabel: "Zati Journal",
   savedPrivately: "Mehfooz ho gaya",
   journalPlaceholder: "Ye baat aaj mujh se kaise juri?",
-  draftScholarPending: "Musawida · Aalim ki tasdeeq baqi",
+  draftScholarPending: "Abhi aalim ki tasdeeq baqi hai",
   chapterOverviewHeading: "Surah ka Taaruf aur Pas-e-Manzar",
   arabicRootHeading: "Arbi Maadah (Root)",
   speedLabel: "Raftar",
@@ -577,10 +650,46 @@ const ROMAN_STRINGS: UiStrings = {
   offlineCacheEmpty: "Abhi koi page mehfooz nahi",
   offlineCacheCount: "mehfooz safhaat",
   clearLabel: "Saaf karein",
-  textCardMode: "Text Card",
-  audioClipMode: "Audio Clip",
-  saveShareCard: "Card Mehfooz / Share Karein",
-  exportAudioClip: "Audio Clip Export Karein",
+  textCardMode: "Tasveer",
+  audioClipMode: "Audio clip",
+  saveShareCard: "Mehfooz ya share karein",
+  exportAudioClip: "Audio clip export karein",
+  startReading: "Tilawat shuru karein",
+  ayahForToday: "Aaj ki ayat",
+  allSurahsAndJuz: "Tamam Suratein aur Juz",
+  understandYourSalah: "Apni namaz samjhein",
+  findByMoment: "Kaifiyat ke mutabiq",
+  savedAndNotes: "Mehfooz aur notes",
+  readOnPrefix: "Is hafte parha",
+  dayThisWeek: "din",
+  daysThisWeek: "din",
+  comingSoon: "Jald dastyab",
+  lastReadAyahPrefix: "Aakhiri tilawat: ayat",
+  notYetScholarReviewed: "Abhi aalim ki tasdeeq baqi hai",
+  readingDisplayTitle: "Tilawat ki zahiri shakal",
+  languageLabel: "Zuban",
+  languageRomanLabel: "Roman",
+  textSizeLabel: "Text size",
+  themeLabel: "Theme",
+  themeDarkLabel: "Dark",
+  themeParchmentLabel: "Parchment",
+  themeMadaniLabel: "Madani",
+  understandLabel: "Samjhein",
+  understandTabMeaning: "Mafhoom",
+  understandTabTafsir: "Tafsir",
+  understandTabNote: "Mera note",
+  playFromHere: "Yahan se chalayein",
+  saveLabel: "Mehfooz",
+  shareLabel: "Share",
+  previousWord: "Pichla lafz",
+  nextWord: "Agla lafz",
+  tapWordHintOnce: "Maani dekhne ke liye kisi lafz par tap karein",
+  settingsGroupReading: "Tilawat",
+  settingsGroupAudio: "Audio",
+  settingsGroupData: "Aap ka data",
+  advancedLabel: "Mazeed",
+  backLabel: "Wapas",
+  juzTabLabel: "Juz",
 };
 
 const UR_STRINGS: UiStrings = {
@@ -616,9 +725,9 @@ const UR_STRINGS: UiStrings = {
   preliveLiveHint: "پری لائیو: 1–2 دستیاب",
   showAllSurahs: "تمام 114 سورتیں دیکھیں",
   showFewerSurahs: "کم سورتیں دیکھیں",
-  productionOnly: "پروڈکشن میں دستیاب",
-  productionShort: "پروڈکشن",
-  availableOnProduction: "پروڈکشن میں دستیاب",
+  productionOnly: "جلد دستیاب",
+  productionShort: "جلد دستیاب",
+  availableOnProduction: "جلد دستیاب",
   openInReader: "تلاوت میں کھولیں",
   startsAt: "آغاز",
   namazHeading: "اپنی روزمرہ نماز کو سمجھیں",
@@ -687,7 +796,7 @@ const UR_STRINGS: UiStrings = {
   privateJournalLabel: "ذاتی جرنل",
   savedPrivately: "محفوظ ہو گیا",
   journalPlaceholder: "آج یہ آیت آپ کے دل سے کیسے جڑی؟",
-  draftScholarPending: "مسودہ · علما کا جائزہ مطلوب",
+  draftScholarPending: "ابھی علما کا جائزہ باقی ہے",
   chapterOverviewHeading: "سورت کا تعارف اور پسِ منظر",
   arabicRootHeading: "عربی مادہ",
   wordGlossEnTag: "انگریزی معنی",
@@ -774,10 +883,46 @@ const UR_STRINGS: UiStrings = {
   offlineCacheEmpty: "ابھی کوئی صفحہ محفوظ نہیں",
   offlineCacheCount: "محفوظ صفحات",
   clearLabel: "صاف کریں",
-  textCardMode: "تحریری کارڈ",
+  textCardMode: "تصویر",
   audioClipMode: "آڈیو کلپ",
-  saveShareCard: "کارڈ محفوظ / شیئر کریں",
+  saveShareCard: "محفوظ یا شیئر کریں",
   exportAudioClip: "آڈیو کلپ محفوظ کریں",
+  startReading: "تلاوت شروع کریں",
+  ayahForToday: "آج کی آیت",
+  allSurahsAndJuz: "تمام سورتیں اور پارے",
+  understandYourSalah: "اپنی نماز سمجھیں",
+  findByMoment: "کیفیت کے مطابق",
+  savedAndNotes: "محفوظات اور نوٹس",
+  readOnPrefix: "اس ہفتے تلاوت",
+  dayThisWeek: "دن",
+  daysThisWeek: "دن",
+  comingSoon: "جلد دستیاب",
+  lastReadAyahPrefix: "آخری تلاوت: آیت",
+  notYetScholarReviewed: "ابھی علما کا جائزہ باقی ہے",
+  readingDisplayTitle: "تلاوت کی ترتیب",
+  languageLabel: "زبان",
+  languageRomanLabel: "Roman",
+  textSizeLabel: "حروف کا سائز",
+  themeLabel: "تھیم",
+  themeDarkLabel: "تاریک",
+  themeParchmentLabel: "کاغذی",
+  themeMadaniLabel: "مدنی",
+  understandLabel: "سمجھیں",
+  understandTabMeaning: "مفہوم",
+  understandTabTafsir: "تفسیر",
+  understandTabNote: "میرا نوٹ",
+  playFromHere: "یہاں سے سنیں",
+  saveLabel: "محفوظ",
+  shareLabel: "شیئر",
+  previousWord: "پچھلا لفظ",
+  nextWord: "اگلا لفظ",
+  tapWordHintOnce: "معنی دیکھنے کے لیے کسی لفظ پر ٹیپ کریں",
+  settingsGroupReading: "تلاوت",
+  settingsGroupAudio: "آڈیو",
+  settingsGroupData: "آپ کا ڈیٹا",
+  advancedLabel: "مزید",
+  backLabel: "واپس",
+  juzTabLabel: "پارے",
 };
 
 const DICTIONARIES: Record<LanguageCode, UiStrings> = {
