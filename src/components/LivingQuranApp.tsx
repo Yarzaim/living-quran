@@ -22,10 +22,11 @@ import type {
 import { HomeView } from "./HomeView";
 import { PwaManager } from "./PwaManager";
 import { SearchSheet } from "./SearchSheet";
-import { WordTooltip } from "./WordTooltip";
+import { WordTooltip, type WordAnchorRect } from "./WordTooltip";
 import { GlanceHeader } from "./GlanceHeader";
 import { MoodReader } from "./MoodReader";
-import { AudioCapsule } from "./AudioCapsule";
+import { ReaderBottomBar } from "./ReaderBottomBar";
+import { ReadingDisplaySheet } from "./ReadingDisplaySheet";
 import { ExpandedPlayerTimelineSheet } from "./ExpandedPlayerTimelineSheet";
 import { BookmarksSheet } from "./BookmarksSheet";
 import { SurahPickerSheet } from "./SurahPickerSheet";
@@ -72,21 +73,22 @@ function buildFallbackVerses(chapterId: number, count: number): ApiVerseItem[] {
 }
 
 export function LivingQuranApp() {
-  const { settings, hydrated: settingsHydrated, updateSetting } = useSettings();
-  const { bookmarks, lastRead, updateLastRead, clearLastRead } = useBookmarks();
+  const { settings, hydrated: settingsHydrated } = useSettings();
+  const { bookmarks, lastRead, isBookmarked, toggleBookmark, updateLastRead, clearLastRead } =
+    useBookmarks();
   const { entries: journalEntries } = useJournal();
   const { recordSurahOpen, recordAyahVisit, clearProgress } = useProgress();
 
   const [activeScreen, setActiveScreen] = useState<"home" | "reader">("home");
   const [activeSurahId, setActiveSurahId] = useState<number>(DEFAULT_SURAH_ID);
   const [activeAyah, setActiveAyah] = useState<number>(1);
+  const [selectedActionAyah, setSelectedActionAyah] = useState<number | null>(null);
   const [selectedWordContext, setSelectedWordContext] = useState<{
     ayahNumber: number;
     wordIndex: number;
+    anchorRect: WordAnchorRect | null;
   } | null>(null);
-  const [savedAyahBySurah, setSavedAyahBySurah] = useState<Record<number, number>>({});
   const [isReaderScrolled, setIsReaderScrolled] = useState(false);
-  const [isOpenerVisible, setIsOpenerVisible] = useState(true);
   const [scrollToAyahRequest, setScrollToAyahRequest] = useState<{
     ayah: number;
     nonce: number;
@@ -102,6 +104,7 @@ export function LivingQuranApp() {
   } | null>(null);
 
   // Sheets
+  const [isDisplayOpen, setIsDisplayOpen] = useState(false);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isSurahSheetOpen, setIsSurahSheetOpen] = useState(false);
   const [isBookmarksOpen, setIsBookmarksOpen] = useState(false);
@@ -130,38 +133,31 @@ export function LivingQuranApp() {
     [seerah.id, seerah.ayahCount]
   );
 
-  // Restore last active Surah (with one-time migration read of legacy per-surah keys)
+  // Single source of truth for Surah picker's "Last read" indicator
+  const savedAyahBySurah = useMemo<Record<number, number>>(
+    () => (lastRead ? { [lastRead.surahId]: lastRead.ayahNumber } : {}),
+    [lastRead]
+  );
+
+  // Restore last active Surah from unified lastRead (with legacy fallback)
   useEffect(() => {
     try {
       window.localStorage.removeItem(LEGACY_MODE_KEY);
 
-      const savedMap: Record<number, number> = {};
-      for (const id of [1, 2, 93]) {
-        const raw = window.localStorage.getItem(legacyAyahKey(id));
-        if (raw) {
-          const parsed = Number.parseInt(raw, 10);
-          if (parsed >= 1 && parsed <= getSeerahForSurah(id).ayahCount) {
-            savedMap[id] = parsed;
-          }
-        }
-      }
-      if (lastRead && isValidSurahId(lastRead.surahId)) {
-        savedMap[lastRead.surahId] = lastRead.ayahNumber;
-      }
-      setSavedAyahBySurah(savedMap);
-
       const savedSurahRaw = window.localStorage.getItem(STORAGE_SURAH_KEY);
       let resolvedSurah = DEFAULT_SURAH_ID;
-      if (savedSurahRaw) {
+      if (lastRead && isValidSurahId(lastRead.surahId)) {
+        resolvedSurah = lastRead.surahId;
+      } else if (savedSurahRaw) {
         const parsedSurah = Number.parseInt(savedSurahRaw, 10);
         if (isValidSurahId(parsedSurah)) {
           resolvedSurah = parsedSurah;
         }
-      } else if (lastRead && isValidSurahId(lastRead.surahId)) {
-        resolvedSurah = lastRead.surahId;
       }
       setActiveSurahId(resolvedSurah);
-      setActiveAyah(savedMap[resolvedSurah] ?? 1);
+      setActiveAyah(
+        lastRead && lastRead.surahId === resolvedSurah ? lastRead.ayahNumber : 1
+      );
     } catch {
       // Ignore storage errors
     } finally {
@@ -184,11 +180,6 @@ export function LivingQuranApp() {
       // Ignore
     }
   }, [activeSurahId, hydrated]);
-
-  useEffect(() => {
-    if (!hydrated) return;
-    setSavedAyahBySurah((prev) => ({ ...prev, [activeSurahId]: activeAyah }));
-  }, [activeSurahId, activeAyah, hydrated]);
 
   // Load live Quran Foundation resource catalog once for Settings & Share Audio Clips
   useEffect(() => {
@@ -392,13 +383,14 @@ export function LivingQuranApp() {
     }
     clearLastRead();
     clearProgress();
-    setSavedAyahBySurah({});
     setActiveSurahId(DEFAULT_SURAH_ID);
     setActiveAyah(1);
+    setSelectedActionAyah(null);
     setReloadNonce((n) => n + 1);
   }, [clearLastRead, clearProgress]);
 
   const closeAllSheets = useCallback(() => {
+    setIsDisplayOpen(false);
     setIsSearchOpen(false);
     setIsSurahSheetOpen(false);
     setIsBookmarksOpen(false);
@@ -416,16 +408,38 @@ export function LivingQuranApp() {
       if (!isValidSurahId(nextId)) return;
       closeAllSheets();
       setActiveScreen("reader");
+      setSelectedActionAyah(null);
       recordSurahOpen(nextId);
-      if (nextId === activeSurahId) return;
-      setScrollToAyahRequest(null);
+      const targetAyah = lastRead && lastRead.surahId === nextId ? lastRead.ayahNumber : 1;
+      if (nextId === activeSurahId) {
+        setScrollToAyahRequest({ ayah: targetAyah, nonce: Date.now() });
+        return;
+      }
+      setScrollToAyahRequest(
+        targetAyah > 1 ? { ayah: targetAyah, nonce: Date.now() } : null
+      );
       setActiveSurahId(nextId);
-      setActiveAyah(savedAyahBySurah[nextId] ?? 1);
+      setActiveAyah(targetAyah);
     },
-    [activeSurahId, closeAllSheets, recordSurahOpen, savedAyahBySurah]
+    [activeSurahId, closeAllSheets, lastRead, recordSurahOpen]
   );
 
   const handleSelectAyah = useCallback(
+    (ayahNumber: number) => {
+      setActiveAyah(ayahNumber);
+      const ayahKey = `${activeSurahId}:${ayahNumber}`;
+      recordAyahVisit(activeSurahId, ayahKey);
+      updateLastRead({
+        ayahKey,
+        surahId: activeSurahId,
+        ayahNumber,
+        surahName: seerah.title.en,
+      });
+    },
+    [activeSurahId, recordAyahVisit, seerah.title.en, updateLastRead]
+  );
+
+  const handleVisibleAyahChange = useCallback(
     (ayahNumber: number) => {
       setActiveAyah(ayahNumber);
       const ayahKey = `${activeSurahId}:${ayahNumber}`;
@@ -518,6 +532,7 @@ export function LivingQuranApp() {
       activeScreen !== "reader" ||
       activeSurahId !== pendingAutoPlay.surahId ||
       isLoadingApi ||
+      pendingJumpRef.current !== null ||
       loadedVerses.length === 0
     ) {
       return;
@@ -567,6 +582,7 @@ export function LivingQuranApp() {
       : null;
 
   const isAnySheetOpen =
+    isDisplayOpen ||
     isSearchOpen ||
     isSurahSheetOpen ||
     isBookmarksOpen ||
@@ -576,6 +592,13 @@ export function LivingQuranApp() {
     isSettingsOpen ||
     isCreditsOpen ||
     isShareCardOpen;
+
+  const selectedActionVerse =
+    selectedActionAyah !== null
+      ? verses.find((v) => v.number === selectedActionAyah) ?? null
+      : null;
+  const isBottomBarVisible =
+    !isAnySheetOpen && (audio.isSessionActive || Boolean(selectedActionVerse));
 
   const useIndoPak =
     settings.arabicScript === "indopak" ||
@@ -636,58 +659,35 @@ export function LivingQuranApp() {
           />
         ) : (
           <>
-            {/* Scroll-Reactive Top Header (`Home` + Scroll-In `<Surah Name> ⌄` | `Translation` + `Search` + `Bookmark` + `Settings`) */}
+            {/* Phase 3 Reader Header: Back, Surah Name (Picker), "Aa" */}
             <GlanceHeader
               seerah={seerah}
               lang={lang}
-              activeAyah={activeAyah}
-              totalAyahs={totalVerses}
-              showTranslation={settings.showTranslation}
               isScrolled={isReaderScrolled}
-              showTitleInHeader={!isOpenerVisible}
-              hasBookmarks={bookmarks.length > 0 || journalEntries.length > 0}
-              isSearchOpen={isSearchOpen}
-              isBookmarksOpen={isBookmarksOpen}
-              isSettingsOpen={isSettingsOpen}
-              reducedMotion={settings.reducedMotion}
+              isDisplayOpen={isDisplayOpen}
               onGoHome={() => {
                 closeAllSheets();
+                setSelectedActionAyah(null);
                 setActiveScreen("home");
               }}
               onOpenSurahs={() => {
                 closeAllSheets();
                 setIsSurahSheetOpen(true);
               }}
-              onOpenSearch={() => {
+              onOpenDisplay={() => {
                 closeAllSheets();
-                setIsSearchOpen(true);
-              }}
-              onOpenBookmarks={() => {
-                closeAllSheets();
-                setIsBookmarksOpen(true);
-              }}
-              onOpenSettings={() => {
-                closeAllSheets();
-                setIsSettingsOpen(true);
-              }}
-              onSelectTranslationMode={(mode) => {
-                if (mode === "off") {
-                  updateSetting("showTranslation", false);
-                } else {
-                  updateSetting("lang", mode);
-                  updateSetting("showTranslation", true);
-                }
+                setIsDisplayOpen(true);
               }}
             />
 
-            {/* Full-Height Book / Mushaf Reader (100% Dock-Free) */}
+            {/* Full-Height Book / Mushaf Reader */}
             <AnimatePresence mode="wait">
               <motion.div
                 key={`book-${activeSurahId}`}
-                initial={settings.reducedMotion ? { opacity: 1 } : { opacity: 0, y: 6 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={settings.reducedMotion ? { opacity: 0 } : { opacity: 0, y: -6 }}
-                transition={{ duration: settings.reducedMotion ? 0 : 0.2, ease: "easeOut" }}
+                initial={settings.reducedMotion ? { opacity: 1 } : { opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={settings.reducedMotion ? { opacity: 0 } : { opacity: 0 }}
+                transition={{ duration: settings.reducedMotion ? 0 : 0.16, ease: "easeOut" }}
                 className="flex flex-1 min-h-0 flex-col"
               >
                 <MoodReader
@@ -698,42 +698,43 @@ export function LivingQuranApp() {
                   isLoadingMore={isLoadingMore}
                   isLoading={isLoadingApi}
                   isApiConfigured={isApiConfigured}
-                  isFallbackPreview={isFallbackPreview}
-                  fallbackNotice={apiData?.fallbackNotice}
                   romanSource={romanSource}
                   apiError={surfacedError}
                   diagnostic={apiData?.diagnostic}
                   isBlurred={isAnySheetOpen}
+                  selectedActionAyah={selectedActionAyah}
                   playingAyah={audio.isSessionActive ? activeAyah : null}
-                  activeWordSelection={selectedWordContext}
+                  activeWordSelection={
+                    selectedWordContext
+                      ? {
+                          ayahNumber: selectedWordContext.ayahNumber,
+                          wordIndex: selectedWordContext.wordIndex,
+                        }
+                      : null
+                  }
                   isAudioPlaying={audio.isPlaying}
-                  isAudioCapsuleVisible={audio.isSessionActive && !selectedWord}
+                  isBottomBarVisible={isBottomBarVisible}
                   scrollToAyahRequest={scrollToAyahRequest}
-                  onSelectAyah={handleSelectAyah}
-                  onSelectWord={(ayahNumber, wordIndex) =>
-                    setSelectedWordContext({ ayahNumber, wordIndex })
+                  onSelectAyah={(ayahNum) => {
+                    setSelectedActionAyah(ayahNum);
+                    if (ayahNum !== null) {
+                      handleSelectAyah(ayahNum);
+                    }
+                  }}
+                  onVisibleAyahChange={handleVisibleAyahChange}
+                  onSelectWord={(ayahNumber, wordIndex, anchorRect) =>
+                    setSelectedWordContext({ ayahNumber, wordIndex, anchorRect })
                   }
                   onOpenSurahs={() => {
                     closeAllSheets();
                     setIsSurahSheetOpen(true);
                   }}
-                  onOpenerVisibilityChange={setIsOpenerVisible}
                   onToggleListen={() => {
                     const startAyah =
                       lastRead && lastRead.surahId === activeSurahId
                         ? lastRead.ayahNumber
                         : activeAyah;
                     audio.togglePlay(startAyah);
-                  }}
-                  onPlayFromAyah={(ayahNum) => audio.playFromAyah(ayahNum)}
-                  onOpenStory={() => {
-                    closeAllSheets();
-                    setIsStoryOpen(true);
-                  }}
-                  onOpenShare={() => {
-                    audio.pause();
-                    closeAllSheets();
-                    setIsShareCardOpen(true);
                   }}
                   onRetry={handleRetryApi}
                   onLoadMore={handleLoadMore}
@@ -742,37 +743,76 @@ export function LivingQuranApp() {
               </motion.div>
             </AnimatePresence>
 
-            {/* On-Demand Slim Floating Audio Capsule (shown ONLY while playing or paused mid-session) */}
-            <AudioCapsule
-              isVisible={audio.isSessionActive && !isAnySheetOpen && !selectedWord}
-              surahId={activeSurahId}
-              activeAyah={activeAyah}
-              totalAyahs={totalVerses}
-              reciterName={apiData?.audio?.reciterName ?? ""}
-              lang={lang}
-              isPlaying={audio.isPlaying}
-              progress={audio.progress}
-              sleepTimerMode={audio.sleepTimerMode}
-              sleepRemainingSec={audio.sleepRemainingSec}
-              loopMode={audio.loopMode}
-              loopCurrentPass={audio.loopCurrentPass}
-              loopTargetCount={audio.loopTargetCount}
-              reducedMotion={settings.reducedMotion}
-              onTogglePlay={() => audio.togglePlay()}
-              onPrev={audio.prevAyah}
-              onNext={audio.nextAyah}
-              onExpand={() => {
-                closeAllSheets();
-                setIsPlayerTimelineOpen(true);
-              }}
-              onDismiss={audio.dismiss}
-            />
+            {/* Single Unified Bottom Container (Mini Player + Selected Ayah Actions — Never Stacked) */}
+            {!isAnySheetOpen && !selectedWord && (
+              <ReaderBottomBar
+                isAudioActive={audio.isSessionActive}
+                isPlaying={audio.isPlaying}
+                playingSurahId={activeSurahId}
+                playingAyah={activeAyah}
+                reciterName={apiData?.audio?.reciterName ?? ""}
+                progress={audio.progress}
+                selectedVerse={selectedActionVerse}
+                isSelectedBookmarked={
+                  selectedActionVerse ? isBookmarked(selectedActionVerse.verseKey) : false
+                }
+                lang={lang}
+                reducedMotion={settings.reducedMotion}
+                onTogglePlay={() => audio.togglePlay()}
+                onPrevAyah={audio.prevAyah}
+                onNextAyah={audio.nextAyah}
+                onExpandAudioSheet={() => {
+                  closeAllSheets();
+                  setIsPlayerTimelineOpen(true);
+                }}
+                onDismissAudio={audio.dismiss}
+                onPlayFromSelected={(ayahNum) => {
+                  setSelectedActionAyah(null);
+                  audio.playFromAyah(ayahNum);
+                }}
+                onToggleBookmarkSelected={(verse) => {
+                  const arabicSnippet =
+                    useIndoPak && verse.textIndopakNastaleeq
+                      ? verse.textIndopakNastaleeq
+                      : verse.textUthmani;
+                  const translationSnippet =
+                    lang === "ur" ? verse.translations.ur : verse.translations.en;
+                  toggleBookmark({
+                    ayahKey: verse.verseKey,
+                    surahId: seerah.id,
+                    ayahNumber: verse.number,
+                    surahName: seerah.title.en,
+                    arabicSnippet,
+                    translationSnippet: translationSnippet || undefined,
+                  });
+                }}
+                onOpenUnderstand={() => {
+                  if (selectedActionAyah !== null) {
+                    setActiveAyah(selectedActionAyah);
+                  }
+                  setSelectedActionAyah(null);
+                  closeAllSheets();
+                  setIsStoryOpen(true);
+                }}
+                onOpenShare={() => {
+                  if (selectedActionAyah !== null) {
+                    setActiveAyah(selectedActionAyah);
+                  }
+                  audio.pause();
+                  setSelectedActionAyah(null);
+                  closeAllSheets();
+                  setIsShareCardOpen(true);
+                }}
+                onDismissSelected={() => setSelectedActionAyah(null)}
+              />
+            )}
           </>
         )}
 
-        {/* Tap-a-Word Root Tooltip (Compact + Word-by-Word Stepping) */}
+        {/* Non-Obscuring Word Popover */}
         <WordTooltip
           word={selectedWord}
+          anchorRect={selectedWordContext?.anchorRect ?? null}
           currentSurahId={activeSurahId}
           currentAyahNumber={selectedWordContext?.ayahNumber ?? activeAyah}
           wordIndex={selectedWordContext?.wordIndex ?? 0}
@@ -800,6 +840,10 @@ export function LivingQuranApp() {
         />
 
         {/* Sheets */}
+        <ReadingDisplaySheet
+          isOpen={isDisplayOpen}
+          onClose={() => setIsDisplayOpen(false)}
+        />
         <SearchSheet
           isOpen={isSearchOpen}
           lang={lang}

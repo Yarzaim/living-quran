@@ -133,6 +133,7 @@ export interface UiStrings {
   ofWord: string;
   revelationTimelineHeading: string;
   offLabel: string;
+  onLabel: string;
   currentAyahLabel: string;
   ayahRangeLabel: string;
   repeatCountLabel: string;
@@ -370,6 +371,7 @@ const EN_STRINGS: UiStrings = {
   ofWord: "of",
   revelationTimelineHeading: "Revelation Timeline",
   offLabel: "Off",
+  onLabel: "On",
   currentAyahLabel: "Current Ayah",
   ayahRangeLabel: "Ayah Range",
   repeatCountLabel: "Repeat Count",
@@ -590,6 +592,7 @@ const ROMAN_STRINGS: UiStrings = {
   ofWord: "az",
   revelationTimelineHeading: "Nuzool-e-Wahi Timeline",
   offLabel: "Band",
+  onLabel: "On",
   currentAyahLabel: "Maujooda Ayat",
   ayahRangeLabel: "Ayat Range",
   repeatCountLabel: "Tadad",
@@ -817,6 +820,7 @@ const UR_STRINGS: UiStrings = {
   ofWord: "از",
   revelationTimelineHeading: "نزولِ وحی کی ٹائم لائن",
   offLabel: "بند",
+  onLabel: "فعال",
   currentAyahLabel: "موجودہ آیت",
   ayahRangeLabel: "آیات کی حد",
   repeatCountLabel: "تعداد",

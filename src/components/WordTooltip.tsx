@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import wordRootsData from "@/data/word-roots.json";
@@ -23,8 +23,16 @@ interface VerifiedRootEntry {
   occurrences: RootOccurrence[];
 }
 
+export interface WordAnchorRect {
+  top: number;
+  bottom: number;
+  left: number;
+  right: number;
+}
+
 interface WordTooltipProps {
   word: ApiWordItem | null;
+  anchorRect: WordAnchorRect | null;
   currentSurahId: number;
   currentAyahNumber: number;
   wordIndex: number;
@@ -41,11 +49,6 @@ interface WordTooltipProps {
 
 const VERIFIED_ROOTS = wordRootsData.roots as VerifiedRootEntry[];
 
-/**
- * Strips Arabic diacritics, small Quranic marks, tatweel, and normalizes alef/ya forms
- * for exact matching against verified entries in word-roots.json.
- * Never guesses or fabricates roots for unmatched words.
- */
 function normalizeArabicToken(raw: string): string {
   return raw
     .replace(/[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u0640\uE000-\uF8FF]/g, "")
@@ -80,13 +83,20 @@ function findVerifiedRoot(word: ApiWordItem): VerifiedRootEntry | null {
 }
 
 function formatStandaloneTranslit(raw: string): string {
-  const formatted = formatPronunciation(raw);
-  // Normalize bare leading "l-" (elided definite article from continuous recitation) -> "al-"
-  return formatted.replace(/^l-/, "al-");
+  return formatPronunciation(raw).replace(/^l-/, "al-");
 }
 
+/**
+ * Non-obscuring Word Popover (Phase 3):
+ * - Dynamically positions ABOVE or BELOW the tapped word's rect so it NEVER covers the tapped word
+ *   and NEVER overflows off screen (even on the first or last visible line).
+ * - Shows roots & related ayahs ONLY from existing word-roots.json data.
+ * - Labels stepping arrows clearly as "Next word" (left) / "Previous word" (right) in RTL order.
+ * - Token-only styling, zero hardcoded hex, Escape + arrow-key support.
+ */
 export function WordTooltip({
   word,
+  anchorRect,
   currentSurahId,
   currentAyahNumber,
   wordIndex,
@@ -100,8 +110,10 @@ export function WordTooltip({
   onNextWord,
   onJumpToAyah,
 }: WordTooltipProps) {
+  const overlayRef = useRef<HTMLDivElement | null>(null);
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
+  const [topPx, setTopPx] = useState<number | null>(null);
 
   const isUrdu = lang === "ur";
   const t = getUiStrings(lang);
@@ -114,7 +126,52 @@ export function WordTooltip({
   const hasPrev = wordIndex > 0;
   const hasNext = wordIndex < totalWords - 1;
 
-  // Escape key dismissal + focus management
+  // Measure live active word element & frame bounds so the popover NEVER covers the tapped word
+  // or goes off-screen (even on first/last visible lines or when stepping across wrapped lines)
+  useLayoutEffect(() => {
+    if (!word || !overlayRef.current || !dialogRef.current) {
+      setTopPx(null);
+      return;
+    }
+
+    const frameRect = overlayRef.current.getBoundingClientRect();
+    const popHeight = dialogRef.current.getBoundingClientRect().height;
+    const safeTop = 64; // below 56px Reader header
+    const safeBottom = frameRect.height - 16;
+    const gap = 12;
+
+    // Prefer live DOM rect of the currently active word token over any stale click rect
+    const liveWordEl = document.querySelector<HTMLElement>(
+      `[data-ayah-word="${currentAyahNumber}:${wordIndex}"]`
+    );
+    const liveRect = liveWordEl ? liveWordEl.getBoundingClientRect() : anchorRect;
+
+    if (!liveRect) {
+      setTopPx(Math.max(safeTop, safeBottom - popHeight));
+      return;
+    }
+
+    const wordTopInFrame = liveRect.top - frameRect.top;
+    const wordBottomInFrame = liveRect.bottom - frameRect.top;
+    const spaceBelow = safeBottom - (wordBottomInFrame + gap);
+    const spaceAbove = wordTopInFrame - gap - safeTop;
+
+    let computedTop: number;
+    if (spaceBelow >= popHeight) {
+      computedTop = wordBottomInFrame + gap;
+    } else if (spaceAbove >= popHeight) {
+      computedTop = wordTopInFrame - gap - popHeight;
+    } else if (spaceBelow >= spaceAbove) {
+      computedTop = Math.min(safeBottom - popHeight, wordBottomInFrame + gap);
+    } else {
+      computedTop = Math.max(safeTop, wordTopInFrame - gap - popHeight);
+    }
+
+    computedTop = Math.max(safeTop, Math.min(safeBottom - popHeight, computedTop));
+    setTopPx(computedTop);
+  }, [word, anchorRect, matchedRoot, currentAyahNumber, wordIndex]);
+
+  // Escape & arrow key handling + focus management
   useEffect(() => {
     if (!word) return;
     previousFocusRef.current =
@@ -152,15 +209,11 @@ export function WordTooltip({
   return (
     <AnimatePresence>
       {word && (
-        <div className="pointer-events-none absolute inset-0 z-40 flex flex-col justify-end">
-          {/* Ultra-light translucent scrim (NO blur) so the verse above stays crisp & readable */}
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: reducedMotion ? 0 : 0.14 }}
+        <div ref={overlayRef} className="pointer-events-none absolute inset-0 z-40">
+          {/* Click-away layer (transparent so tapped word remains 100% legible) */}
+          <div
             onClick={onClose}
-            className="pointer-events-auto absolute inset-0 bg-black/20"
+            className="pointer-events-auto absolute inset-0 bg-transparent"
           />
 
           <motion.div
@@ -168,75 +221,70 @@ export function WordTooltip({
             tabIndex={-1}
             role="dialog"
             aria-modal="true"
-            aria-label="Word meaning and root"
-            initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 14 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 12 }}
-            transition={{ duration: reducedMotion ? 0 : 0.16 }}
-            className="pointer-events-auto relative z-10 mx-3 mb-[max(14px,env(safe-area-inset-bottom))] rounded-[22px] border border-[var(--hairline)] bg-[var(--surface-sheet)] px-4 pt-3.5 pb-2.5 backdrop-blur-2xl shadow-[0_14px_42px_rgba(0,0,0,0.68)] space-y-2.5 focus:outline-none"
+            aria-label={t.arabicRootHeading}
+            initial={reducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.98 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={reducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.98 }}
+            transition={{ duration: reducedMotion ? 0 : 0.14 }}
+            style={
+              topPx !== null
+                ? { top: `${topPx}px` }
+                : { bottom: "max(16px, env(safe-area-inset-bottom))" }
+            }
+            className="pointer-events-auto absolute inset-x-3 z-10 max-h-[60%] overflow-y-auto no-scrollbar rounded-2xl border border-[var(--accent-border)] bg-[var(--surface-elevated)] px-4 pt-3 pb-2 text-[var(--text)] shadow-lg space-y-2.5 focus:outline-none"
           >
-            {/* Compact, Balanced Top Row (Mirrored cleanly in Urdu, zero empty right gap) */}
+            {/* Top Row: Arabic Word + Meaning + Close */}
             <div
               dir={isUrdu ? "rtl" : "ltr"}
               className="flex items-center justify-between gap-3 overflow-visible"
             >
-              {/* Prominent Arabic Word */}
               <p
                 dir="rtl"
                 lang="ar"
-                className="font-arabic text-[26px] leading-[1.65] text-gold-200 shrink-0"
+                className="font-arabic text-[26px] leading-[1.6] text-[var(--accent)] shrink-0"
               >
                 {useIndoPak && word.textIndopak ? word.textIndopak : word.textUthmani}
               </p>
 
-              {/* Meaning + Pronunciation grouped neatly beside the Arabic word */}
               <div className="flex-1 min-w-0 space-y-0.5 overflow-visible">
                 {word.translation && (
-                  <div className="flex flex-wrap items-center gap-1.5 overflow-visible">
-                    <p
-                      dir={isWordGlossUrdu ? "rtl" : "ltr"}
-                      className={
-                        isWordGlossUrdu
-                          ? "font-urdu text-[15px] leading-[2.15] pb-0.5 font-medium text-[#F5EFE2] overflow-visible"
-                          : "text-[13.5px] leading-[1.45] font-medium text-[#F5EFE2]"
-                      }
-                    >
-                      {word.translation}
-                    </p>
-                    {isUrdu && !isWordGlossUrdu && (
-                      <span className="rounded-full border border-[var(--hairline)] bg-white/[0.05] px-1.5 py-0.5 text-[9.5px] font-medium text-white/55 shrink-0">
-                        EN
-                      </span>
-                    )}
-                  </div>
+                  <p
+                    dir={isWordGlossUrdu ? "rtl" : "ltr"}
+                    className={
+                      isWordGlossUrdu
+                        ? "font-urdu text-[15px] leading-[2.15] font-medium text-[var(--text)] overflow-visible"
+                        : "text-[14px] leading-[1.45] font-medium text-[var(--text)]"
+                    }
+                  >
+                    {word.translation}
+                  </p>
                 )}
                 {word.transliteration && (
-                  <p className="text-[11.5px] italic text-white/55 truncate">
+                  <p className="text-[12px] italic text-[var(--muted)] truncate">
                     <bdi dir="ltr">{formatStandaloneTranslit(word.transliteration)}</bdi>
                   </p>
                 )}
               </div>
 
-              {/* Quiet Close Button */}
               <button
                 type="button"
                 onClick={onClose}
-                aria-label="Close word tooltip"
-                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/[0.06] text-white/55 hover:text-white transition-colors"
+                aria-label={t.close}
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[var(--muted)] hover:text-[var(--text)] hover:bg-[var(--surface)] transition-colors"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            {/* Verified Root & Connected Ayahs (ONLY rendered when matched in word-roots.json) */}
+            {/* Verified Root & Related Ayahs (strictly from word-roots.json) */}
             {matchedRoot && (
               <div className="pt-2.5 border-t border-[var(--hairline)] space-y-2">
-                <div dir="ltr" className="flex items-center justify-between gap-2">
+                <div dir={isUrdu ? "rtl" : "ltr"} className="flex items-center justify-between gap-2">
                   <span
                     className={
                       isUrdu
-                        ? "urdu-nastaliq text-[12.5px] font-semibold text-gold-300/85"
-                        : "text-[10.5px] font-semibold uppercase tracking-[0.14em] text-gold-300/85"
+                        ? "urdu-nastaliq text-[13px] font-medium text-[var(--muted)]"
+                        : "text-[12px] font-medium text-[var(--muted)]"
                     }
                   >
                     {t.arabicRootHeading}
@@ -244,7 +292,7 @@ export function WordTooltip({
                   <span
                     dir="rtl"
                     lang="ar"
-                    className="rounded-full border border-gold-300/35 bg-gold-400/12 px-2.5 py-0.5 font-arabic text-[14.5px] text-gold-200"
+                    className="rounded-full border border-[var(--accent-border)] bg-[var(--accent-soft)] px-2.5 py-0.5 font-arabic text-[15px] text-[var(--accent)]"
                   >
                     {matchedRoot.root}
                   </span>
@@ -254,8 +302,8 @@ export function WordTooltip({
                   dir={isUrdu ? "rtl" : "ltr"}
                   className={
                     isUrdu
-                      ? "urdu-nastaliq text-[13.5px] text-white/80"
-                      : "text-[12px] leading-relaxed text-white/75"
+                      ? "urdu-nastaliq text-[13.5px] text-[var(--text)]"
+                      : "text-[13px] leading-relaxed text-[var(--text)]"
                   }
                 >
                   {matchedRoot.concept[lang]}
@@ -275,16 +323,15 @@ export function WordTooltip({
                           onClose();
                           onJumpToAyah(occ.surahId, occ.ayah);
                         }}
-                        className={`rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors ${
+                        className={`rounded-full border px-2.5 py-1 text-[12px] font-medium transition-colors ${
                           isCurrentAyah
-                            ? "border-gold-300/50 bg-gold-400/15 text-gold-100 cursor-default"
+                            ? "border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent)] cursor-default"
                             : locked
-                            ? "border-[var(--hairline)] bg-white/[0.02] text-white/35 cursor-default"
-                            : "border-[var(--hairline)] bg-white/[0.05] text-gold-200 hover:border-gold-300/45"
+                            ? "border-[var(--hairline)] bg-[var(--surface)] text-[var(--muted)] opacity-50 cursor-default"
+                            : "border-[var(--hairline)] bg-[var(--surface)] text-[var(--text)] hover:border-[var(--accent-border)]"
                         }`}
                       >
                         {occ.label}
-                        {isCurrentAyah ? " · here" : ""}
                       </button>
                     );
                   })}
@@ -292,26 +339,26 @@ export function WordTooltip({
               </div>
             )}
 
-            {/* Word-by-Word Stepping Row (RTL-matched: Left ‹ = Next Arabic word, Right › = Prev Arabic word) */}
+            {/* Word-by-Word Stepping Row (RTL order: Left = Next word, Right = Previous word) */}
             {totalWords > 1 && (
               <div
                 dir="ltr"
-                className="flex items-center justify-between border-t border-[var(--hairline)] pt-1.5 -mx-1"
+                className="flex items-center justify-between border-t border-[var(--hairline)] pt-1.5"
               >
                 <button
                   type="button"
                   disabled={!hasNext}
                   onClick={onNextWord}
-                  aria-label="Next Arabic word"
-                  className="inline-flex min-h-[40px] min-w-[44px] items-center justify-center gap-1 rounded-full px-2.5 text-[11.5px] font-medium text-white/75 hover:bg-white/[0.06] hover:text-gold-200 disabled:opacity-25 transition-colors"
+                  aria-label={t.nextWord}
+                  className="inline-flex min-h-[44px] items-center gap-1 rounded-xl px-2 text-[12.5px] font-medium text-[var(--text)] hover:bg-[var(--surface)] disabled:opacity-30 transition-colors"
                 >
                   <ChevronLeft className="w-4 h-4 shrink-0" />
-                  <span className={isUrdu ? "font-urdu text-[12px] leading-[1.4]" : ""}>
-                    {isUrdu ? "اگلا لفظ" : "Next"}
+                  <span className={isUrdu ? "font-urdu text-[13px] leading-[1.6]" : ""}>
+                    {t.nextWord}
                   </span>
                 </button>
 
-                <span className="text-[11px] tabular-nums text-white/45 select-none">
+                <span className="text-[12px] tabular-nums text-[var(--muted)] select-none">
                   {wordIndex + 1} / {totalWords}
                 </span>
 
@@ -319,11 +366,11 @@ export function WordTooltip({
                   type="button"
                   disabled={!hasPrev}
                   onClick={onPrevWord}
-                  aria-label="Previous Arabic word"
-                  className="inline-flex min-h-[40px] min-w-[44px] items-center justify-center gap-1 rounded-full px-2.5 text-[11.5px] font-medium text-white/75 hover:bg-white/[0.06] hover:text-gold-200 disabled:opacity-25 transition-colors"
+                  aria-label={t.previousWord}
+                  className="inline-flex min-h-[44px] items-center gap-1 rounded-xl px-2 text-[12.5px] font-medium text-[var(--text)] hover:bg-[var(--surface)] disabled:opacity-30 transition-colors"
                 >
-                  <span className={isUrdu ? "font-urdu text-[12px] leading-[1.4]" : ""}>
-                    {isUrdu ? "پچھلا لفظ" : "Prev"}
+                  <span className={isUrdu ? "font-urdu text-[13px] leading-[1.6]" : ""}>
+                    {t.previousWord}
                   </span>
                   <ChevronRight className="w-4 h-4 shrink-0" />
                 </button>
