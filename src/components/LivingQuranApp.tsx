@@ -581,19 +581,28 @@ export function LivingQuranApp() {
     settings.arabicScript === "indopak" ||
     (settings.arabicScript === "auto" && lang === "ur");
 
+  const dataTheme = (() => {
+    if (settings.theme === "parchment") return "parchment";
+    if (settings.theme === "madani") return "madani";
+    if (settings.theme === "auto" && seerah.eraTheme === "madani") return "madani";
+    return "dark";
+  })();
+
   const atmosphereClass = (() => {
-    if (settings.theme === "parchment") return "parchment-atmosphere";
-    if (settings.theme === "obsidian" || !settings.ambientGlow) return "obsidian-atmosphere";
-    if (settings.theme === "makki") return "makki-atmosphere";
-    if (settings.theme === "madani") return "madani-atmosphere";
-    return seerah.eraTheme === "madani" ? "madani-atmosphere" : "makki-atmosphere";
+    if (dataTheme === "parchment") return "theme-parchment parchment-atmosphere";
+    if (dataTheme === "madani") return "theme-madani madani-atmosphere";
+    return "theme-dark obsidian-atmosphere";
   })();
 
   return (
-    <main className="desktop-stage min-h-[100dvh] w-full flex items-center justify-center sm:p-6">
+    <main
+      data-theme={dataTheme}
+      className="desktop-stage min-h-[100dvh] w-full flex items-center justify-center sm:p-6"
+    >
       {/* Pure Full-Screen Book / Mushaf Mobile Frame */}
       <div
-        className={`${atmosphereClass} relative flex h-[100dvh] w-full flex-col overflow-hidden transition-[background] duration-500 sm:h-[852px] sm:max-h-[92dvh] sm:max-w-[430px] sm:rounded-[44px] sm:border sm:border-white/[0.1] sm:shadow-[0_36px_110px_rgba(0,0,0,0.85),inset_0_1px_0_rgba(255,255,255,0.08)]`}
+        data-theme={dataTheme}
+        className={`${atmosphereClass} relative flex h-[100dvh] w-full flex-col overflow-hidden transition-[background] duration-300 sm:h-[852px] sm:max-h-[92dvh] sm:max-w-[430px] sm:rounded-[44px] sm:border sm:border-[var(--hairline)]`}
       >
         <PwaManager />
         {activeScreen === "home" ? (
@@ -607,6 +616,10 @@ export function LivingQuranApp() {
             onShareSurahAyah={(surahId, ayahNum) => {
               audio.pause();
               handleJumpToAyah(surahId, ayahNum, true);
+            }}
+            onOpenSurahPicker={() => {
+              closeAllSheets();
+              setIsSurahSheetOpen(true);
             }}
             onOpenSearch={() => {
               closeAllSheets();

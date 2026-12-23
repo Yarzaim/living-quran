@@ -94,17 +94,17 @@
   --surface-scrim: rgba(246, 240, 228, 0.94);
   --text: #201a12;
   --muted: #5e5243;
-  --accent: #8a621c;
+  --accent: #855e1a;
   --accent-ink: #fffbf4;
-  --accent-soft: rgba(138, 98, 28, 0.12);
-  --accent-border: rgba(138, 98, 28, 0.4);
+  --accent-soft: rgba(133, 94, 26, 0.12);
+  --accent-border: rgba(133, 94, 26, 0.4);
   --hairline: rgba(32, 26, 18, 0.12);
   --track: rgba(32, 26, 18, 0.16);
   --handle: rgba(32, 26, 18, 0.28);
   --overlay: rgba(24, 19, 12, 0.42);
-  --bismillah-rule: rgba(138, 98, 28, 0.3);
-  --bismillah-glow: rgba(138, 98, 28, 0.07);
-  --bismillah-glow-active: rgba(138, 98, 28, 0.14);
+  --bismillah-rule: rgba(133, 94, 26, 0.3);
+  --bismillah-glow: rgba(133, 94, 26, 0.07);
+  --bismillah-glow-active: rgba(133, 94, 26, 0.14);
 
   --surface-sheet: var(--surface-elevated);
   --surface-header: var(--surface-scrim);
