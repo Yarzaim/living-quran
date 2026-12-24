@@ -1,8 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { toPng } from "html-to-image";
-import { Check, Download, Loader2, Minus, Pause, Play, Plus } from "lucide-react";
+import { AlertCircle, Check, Download, Loader2, Minus, Pause, Play, Plus } from "lucide-react";
 import { SheetShell } from "./SheetShell";
 import { PrimaryButton, SegmentedControl } from "./ui/Primitives";
 import { useSettings } from "@/context/SettingsContext";
@@ -12,6 +11,11 @@ import {
   type ClipAyahSlide,
   type ShareContentLayout,
 } from "@/lib/export-audio-clip";
+import {
+  ensureShareCardFontsLoaded,
+  exportShareCardImage,
+  measureShareCardFit,
+} from "@/lib/share-card-renderer";
 import {
   buildGeometricPatternDataUri,
   getDefaultPaletteForEra,
@@ -47,26 +51,18 @@ interface ShareCardSheetProps {
   credits: ApiCredits | null;
 }
 
-const ARABIC_INDIC_DIGITS = ["٠", "١", "٢", "٣", "٤", "٥", "٦", "٧", "٨", "٩"];
-
-function toArabicIndicDigits(n: number): string {
-  return String(n)
-    .split("")
-    .map((ch) => ARABIC_INDIC_DIGITS[Number(ch)] ?? ch)
-    .join("");
-}
-
 function cleanArabic(raw: string): string {
   return raw.replace(/[\uE000-\uF8FF\u06DD]/g, "").replace(/\s+/g, " ").trim();
 }
 
 /**
- * Phase 4 Share Sheet:
- * - 2 formats: Image (PNG) | Audio clip (WebM/MP4)
+ * Share Card Sheet:
+ * - 2 formats: Image (1080×1350 PNG) | Audio clip (1080×1350 MP4/WebM)
+ * - Both formats share the exact same Canvas 2D design, fonts, full surah title, and single-line footer
  * - 3 layouts: Arabic | Both | Translation
- * - 3 colours: Emerald | Indigo | Parchment (export hexes kept strictly in share-card-themes.ts)
- * - 3 backgrounds: Solid | Gradient | Geometric (Grain & Photo removed)
- * - 1–3 ayah range selector
+ * - 3 colours: Emerald | Indigo | Parchment
+ * - 3 backgrounds: Solid | Gradient | Geometric
+ * - Refuses to shrink overly long ayahs (e.g. 2:282) into unreadable tiny text; shows a clear message instead
  */
 export function ShareCardSheet({
   isOpen,
@@ -93,6 +89,7 @@ export function ShareCardSheet({
   );
   const [bgStyle, setBgStyle] = useState<ShareBgStyle>("gradient");
   const [exportLang, setExportLang] = useState<"en" | "ur">(lang === "ur" ? "ur" : "en");
+  const [fontsReadyTick, setFontsReadyTick] = useState(0);
 
   const [isExporting, setIsExporting] = useState(false);
   const [exportProgress, setExportProgress] = useState(0);
@@ -103,7 +100,6 @@ export function ShareCardSheet({
   const [isPreviewPlaying, setIsPreviewPlaying] = useState(false);
   const [previewAyahNum, setPreviewAyahNum] = useState<number>(activeAyah);
   const previewAudioRef = useRef<HTMLAudioElement | null>(null);
-  const cardRef = useRef<HTMLDivElement | null>(null);
   const abortRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
@@ -113,6 +109,13 @@ export function ShareCardSheet({
     setPreviewAyahNum(activeAyah);
     setExportError(null);
     setExportSuccess(false);
+    let cancelled = false;
+    void ensureShareCardFontsLoaded().then(() => {
+      if (!cancelled) setFontsReadyTick((n) => n + 1);
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [isOpen, lang, seerah.eraTheme, activeAyah]);
 
   // Stop preview & abort any running export on close
@@ -171,6 +174,27 @@ export function ShareCardSheet({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedVerses, audioData?.timestamps, useIndoPak, exportLang, lang, romanSource]);
 
+  const resolvedTranslatorCredit = useMemo(() => {
+    if (contentLayout === "arabic-only") return null;
+    if (exportLang === "ur") {
+      return credits?.translations?.ur || "Fatah Muhammad Jalandhari";
+    }
+    return credits?.translations?.en || "M.A.S. Abdel Haleem";
+  }, [contentLayout, exportLang, credits?.translations?.en, credits?.translations?.ur]);
+
+  const fitResult = useMemo(() => {
+    // Include fontsReadyTick so layout re-measures once Amiri / Nastaliq / Plus Jakarta are loaded
+    void fontsReadyTick;
+    return measureShareCardFit({
+      slides,
+      contentLayout,
+      isUrduTranslation: exportLang === "ur",
+      isVideoFrame: mode === "audio",
+    });
+  }, [slides, contentLayout, exportLang, mode, fontsReadyTick]);
+
+  const isTooLong = !fitResult.fits;
+
   const clipDurationSec = useMemo(() => {
     if (slides.length === 0) return 0;
     const rawSec = Math.max(
@@ -219,34 +243,47 @@ export function ShareCardSheet({
   };
 
   const handleExportImage = async () => {
-    if (!cardRef.current) return;
+    if (slides.length === 0 || isTooLong) return;
     setIsExporting(true);
     setExportError(null);
     setExportSuccess(false);
     try {
-      if (document.fonts?.ready) {
-        await document.fonts.ready;
-      }
-      const dataUrl = await toPng(cardRef.current, {
-        pixelRatio: 2,
-        cacheBust: true,
+      const result = await exportShareCardImage({
+        slides,
+        contentLayout,
+        isUrduTranslation: exportLang === "ur",
+        paletteId,
+        bgStyle,
+        surahNumber: seerah.id,
+        surahTitle: seerah.title.en,
+        rangeLabel,
+        translatorCredit: resolvedTranslatorCredit,
+        reciterName: audioData?.reciterName ?? null,
+        hasLiveQfData: provider === "quran-foundation" && hasLiveData,
       });
+
+      const url = URL.createObjectURL(result.blob);
       const a = document.createElement("a");
-      a.href = dataUrl;
+      a.href = url;
       a.download = `living-quran-${seerah.id}-${firstAyahNum}.png`;
       document.body.appendChild(a);
       a.click();
       a.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 5000);
       setExportSuccess(true);
-    } catch {
-      setExportError(t.retry);
+    } catch (err) {
+      if (err instanceof Error && err.message === "TOO_LONG") {
+        setExportError(t.shareTooLongMessage);
+      } else {
+        setExportError(t.retry);
+      }
     } finally {
       setIsExporting(false);
     }
   };
 
   const handleExportAudio = async () => {
-    if (!canExportAudio || slides.length === 0) return;
+    if (!canExportAudio || slides.length === 0 || isTooLong) return;
     previewAudioRef.current?.pause();
     setIsPreviewPlaying(false);
     setIsExporting(true);
@@ -267,12 +304,7 @@ export function ShareCardSheet({
         surahNumber: seerah.id,
         surahTitle: seerah.title.en,
         rangeLabel,
-        translatorCredit:
-          contentLayout === "arabic-only"
-            ? null
-            : exportLang === "ur"
-            ? credits?.translations?.ur ?? null
-            : credits?.translations?.en ?? null,
+        translatorCredit: resolvedTranslatorCredit,
         reciterName: audioData?.reciterName ?? null,
         hasLiveQfData: provider === "quran-foundation" && hasLiveData,
         onProgress: setExportProgress,
@@ -290,25 +322,17 @@ export function ShareCardSheet({
       setExportSuccess(true);
     } catch (err) {
       if (err instanceof Error && err.name !== "AbortError") {
-        setExportError(err.message);
+        setExportError(err.message === "TOO_LONG" ? t.shareTooLongMessage : err.message);
       }
     } finally {
       setIsExporting(false);
     }
   };
 
-  const totalArabicChars = slides.reduce((acc, s) => acc + s.arabicText.length, 0);
-  const totalTrChars = slides.reduce((acc, s) => acc + s.translationText.length, 0);
-  const isLongClip = totalArabicChars >= 180 || totalTrChars >= 280;
-  const arabicPreviewSize =
-    selectedVerses.length === 1 && totalArabicChars <= 25
-      ? 32
-      : isLongClip
-      ? 18
-      : selectedVerses.length === 1
-      ? 25
-      : 21;
-  const trPreviewSize = isLongClip ? 12 : selectedVerses.length === 1 ? 14 : 13;
+  // Scale preview font sizes proportionally from the 1080px canvas layout (~0.30x)
+  const previewScale = 0.31;
+  const arabicPreviewSize = Math.max(12, Math.round(fitResult.arabicFontSize * previewScale));
+  const trPreviewSize = Math.max(10.5, Math.round(fitResult.trFontSize * previewScale));
 
   const cardBackgroundStyle: React.CSSProperties =
     bgStyle === "gradient"
@@ -319,6 +343,8 @@ export function ShareCardSheet({
           backgroundImage: buildGeometricPatternDataUri(palette.patternStroke),
         }
       : { backgroundColor: palette.bgSolid };
+
+  const hasLiveQfAttribution = provider === "quran-foundation" && hasLiveData;
 
   return (
     <SheetShell
@@ -358,13 +384,12 @@ export function ShareCardSheet({
           ]}
         />
 
-        {/* Card Preview */}
+        {/* Card Preview (matches 1080×1350 4:5 canvas design) */}
         <div
-          ref={cardRef}
           style={{ ...cardBackgroundStyle, color: palette.textPrimary }}
-          className="w-full rounded-2xl p-5 space-y-4 overflow-hidden"
+          className="w-full rounded-2xl p-5 flex flex-col justify-between gap-4 overflow-hidden min-h-[260px]"
         >
-          {/* Card Header */}
+          {/* Card Header — full surah title, never truncated, NO ~Ns duration text */}
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2.5 min-w-0">
               <span
@@ -374,10 +399,10 @@ export function ShareCardSheet({
                 {String(seerah.id).padStart(2, "0")}
               </span>
               <div className="min-w-0">
-                <p className="text-[13px] font-semibold truncate">{seerah.title.en}</p>
+                <p className="text-[13px] font-semibold leading-snug">{seerah.title.en}</p>
                 <p
                   style={{ color: palette.textSecondary }}
-                  className="text-[11px] tabular-nums truncate"
+                  className="text-[11px] tabular-nums leading-tight"
                 >
                   {rangeLabel}
                   {mode === "audio" && audioData?.reciterName
@@ -387,80 +412,138 @@ export function ShareCardSheet({
               </div>
             </div>
             {mode === "audio" && (
-              <span
-                style={{ color: palette.textSecondary }}
-                className="text-[11px] tabular-nums shrink-0"
+              <div aria-hidden="true" className="flex items-end gap-[2.5px] h-4 shrink-0">
+                <span
+                  style={{ backgroundColor: palette.textPrimary }}
+                  className="w-[2.5px] h-2 rounded-full opacity-90"
+                />
+                <span
+                  style={{ backgroundColor: palette.textPrimary }}
+                  className="w-[2.5px] h-3.5 rounded-full opacity-90"
+                />
+                <span
+                  style={{ backgroundColor: palette.textPrimary }}
+                  className="w-[2.5px] h-2.5 rounded-full opacity-90"
+                />
+              </div>
+            )}
+          </div>
+
+          {/* Center Content OR Clear Too-Long Readability Notice */}
+          {isTooLong ? (
+            <div
+              dir={isUrdu ? "rtl" : "ltr"}
+              style={{
+                borderColor: palette.tileBg,
+                backgroundColor: palette.tileBg,
+              }}
+              className="my-4 rounded-xl border p-4 text-center space-y-2"
+            >
+              <AlertCircle
+                style={{ color: palette.accent }}
+                className="mx-auto w-5 h-5"
+              />
+              <p
+                className={
+                  isUrdu
+                    ? "urdu-nastaliq text-[13px] leading-[2.1]"
+                    : "text-[12.5px] leading-relaxed"
+                }
               >
-                ~{clipDurationSec}s
-              </span>
-            )}
-          </div>
-
-          {/* Center Content (3 Layouts) */}
-          <div className="py-2 space-y-3 text-center">
-            {slides.map((slide) => {
-              const isDimmed =
-                mode === "audio" && isPreviewPlaying && previewAyahNum !== slide.number;
-              return (
-                <div
-                  key={slide.verseKey}
-                  style={{ opacity: isDimmed ? 0.4 : 1 }}
-                  className="space-y-2 transition-opacity"
-                >
-                  {contentLayout !== "translation-only" && (
-                    <p
-                      dir="rtl"
-                      lang="ar"
-                      style={{ fontSize: `${arabicPreviewSize}px`, lineHeight: 2.05 }}
-                      className="font-arabic text-center overflow-visible"
-                    >
-                      {slide.arabicText}{" "}
-                      <span
-                        style={{ color: palette.accent }}
-                        className="text-[0.6em] font-sans"
+                {t.shareTooLongMessage}
+              </p>
+            </div>
+          ) : (
+            <div className="py-2 space-y-3 text-center">
+              {slides.map((slide) => {
+                const isDimmed =
+                  mode === "audio" && isPreviewPlaying && previewAyahNum !== slide.number;
+                return (
+                  <div
+                    key={slide.verseKey}
+                    style={{ opacity: isDimmed ? 0.4 : 1 }}
+                    className="space-y-2 transition-opacity"
+                  >
+                    {contentLayout !== "translation-only" && (
+                      <p
+                        dir="rtl"
+                        lang="ar"
+                        style={{ fontSize: `${arabicPreviewSize}px`, lineHeight: 2.0 }}
+                        className="font-arabic text-center overflow-visible"
                       >
-                        ({toArabicIndicDigits(slide.number)})
-                      </span>
-                    </p>
-                  )}
-                  {contentLayout !== "arabic-only" && slide.translationText && (
-                    <p
-                      dir={exportLang === "ur" ? "rtl" : "ltr"}
-                      style={{
-                        color: palette.textSecondary,
-                        fontSize: `${trPreviewSize}px`,
-                        lineHeight: exportLang === "ur" ? 2.15 : 1.55,
-                      }}
-                      className={
-                        exportLang === "ur"
-                          ? "font-urdu text-center [text-wrap:balance]"
-                          : "text-center [text-wrap:balance]"
-                      }
-                    >
-                      {slide.translationText}
-                    </p>
-                  )}
-                </div>
-              );
-            })}
-          </div>
+                        {slide.arabicText}
+                      </p>
+                    )}
+                    {contentLayout !== "arabic-only" && slide.translationText && (
+                      <p
+                        dir={exportLang === "ur" ? "rtl" : "ltr"}
+                        style={{
+                          color:
+                            contentLayout === "translation-only"
+                              ? palette.textPrimary
+                              : palette.textSecondary,
+                          fontSize: `${trPreviewSize}px`,
+                          lineHeight: exportLang === "ur" ? 2.2 : 1.5,
+                        }}
+                        className={
+                          exportLang === "ur"
+                            ? "font-urdu text-center"
+                            : "text-center [text-wrap:balance]"
+                        }
+                      >
+                        {slide.translationText}
+                      </p>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
 
-          {/* Card Footer */}
-          <div
-            style={{ color: palette.textQuietest }}
-            className="flex items-center justify-between gap-2 pt-1 text-[10.5px]"
-          >
-            <span style={{ color: palette.textSecondary }} className="font-medium">
-              {t.appName}
-            </span>
-            {provider === "quran-foundation" && hasLiveData && (
-              <span>Quran Foundation</span>
+          {/* Card Footer — single-line Living Quran + via Quran Foundation + translator credit */}
+          <div className="pt-1 space-y-2">
+            {mode === "audio" && (
+              <div
+                style={{ backgroundColor: palette.progressTrack }}
+                className="h-[3px] w-full rounded-full overflow-hidden"
+              >
+                <div
+                  style={{ backgroundColor: palette.progressFill, width: "28%" }}
+                  className="h-full rounded-full"
+                />
+              </div>
             )}
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0 leading-tight">
+                <p
+                  style={{ color: palette.textPrimary }}
+                  className="text-[11px] font-semibold opacity-90 whitespace-nowrap"
+                >
+                  Living Quran
+                </p>
+                {hasLiveQfAttribution && (
+                  <p
+                    style={{ color: palette.textQuietest }}
+                    className="text-[9.5px] whitespace-nowrap mt-0.5"
+                  >
+                    via Quran Foundation
+                  </p>
+                )}
+              </div>
+              {contentLayout !== "arabic-only" && resolvedTranslatorCredit && (
+                <p
+                  style={{ color: palette.textSecondary }}
+                  className="text-[10px] font-medium text-right whitespace-nowrap shrink-0"
+                >
+                  {resolvedTranslatorCredit}
+                </p>
+              )}
+            </div>
           </div>
         </div>
 
         {/* Audio Preview Pill (external — never inside exported frame) */}
-        {mode === "audio" && proxyAudioUrl && (
+        {mode === "audio" && proxyAudioUrl && !isTooLong && (
           <div className="flex justify-center">
             <button
               type="button"
@@ -488,7 +571,11 @@ export function ShareCardSheet({
         <SegmentedControl<ShareContentLayout>
           ariaLabel="Layout"
           value={contentLayout}
-          onChange={setContentLayout}
+          onChange={(v) => {
+            setExportSuccess(false);
+            setExportError(null);
+            setContentLayout(v);
+          }}
           options={[
             { value: "arabic-only", label: "Arabic" },
             { value: "both", label: "Both" },
@@ -496,14 +583,18 @@ export function ShareCardSheet({
           ]}
         />
 
-        {/* Ayah Range Stepper (1–3) + Translation Language when needed */}
+        {/* Ayah Range Stepper (1–3) */}
         <div className="flex items-center justify-between gap-3">
           <span className="text-[13px] font-medium text-[var(--muted)]">{t.ayahs}</span>
           <div className="flex items-center gap-2">
             <button
               type="button"
               disabled={ayahCount <= 1}
-              onClick={() => setAyahCount((c) => Math.max(1, c - 1))}
+              onClick={() => {
+                setExportSuccess(false);
+                setExportError(null);
+                setAyahCount((c) => Math.max(1, c - 1));
+              }}
               aria-label="Fewer ayahs"
               className="flex h-11 w-11 items-center justify-center rounded-xl border border-[var(--hairline)] bg-[var(--surface)] text-[var(--text)] disabled:opacity-40"
             >
@@ -515,7 +606,11 @@ export function ShareCardSheet({
             <button
               type="button"
               disabled={ayahCount >= 3 || firstAyahNum + ayahCount > verses.length}
-              onClick={() => setAyahCount((c) => Math.min(3, c + 1))}
+              onClick={() => {
+                setExportSuccess(false);
+                setExportError(null);
+                setAyahCount((c) => Math.min(3, c + 1));
+              }}
               aria-label="More ayahs"
               className="flex h-11 w-11 items-center justify-center rounded-xl border border-[var(--hairline)] bg-[var(--surface)] text-[var(--text)] disabled:opacity-40"
             >
@@ -532,7 +627,10 @@ export function ShareCardSheet({
               <button
                 key={p.id}
                 type="button"
-                onClick={() => setPaletteId(p.id)}
+                onClick={() => {
+                  setExportSuccess(false);
+                  setPaletteId(p.id);
+                }}
                 className={`flex-1 min-h-[44px] inline-flex items-center justify-center gap-2 rounded-xl border px-2 text-[13px] font-medium transition-colors ${
                   active
                     ? "border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--text)]"
@@ -553,7 +651,10 @@ export function ShareCardSheet({
         <SegmentedControl<ShareBgStyle>
           ariaLabel="Background"
           value={bgStyle}
-          onChange={setBgStyle}
+          onChange={(v) => {
+            setExportSuccess(false);
+            setBgStyle(v);
+          }}
           options={[
             { value: "solid", label: "Solid" },
             { value: "gradient", label: "Gradient" },
@@ -561,11 +662,22 @@ export function ShareCardSheet({
           ]}
         />
 
-        {exportError && <p className="text-[12.5px] text-[var(--accent)]">{exportError}</p>}
+        {exportError && (
+          <p
+            dir={isUrdu ? "rtl" : "ltr"}
+            className={
+              isUrdu
+                ? "urdu-nastaliq text-[13px] text-[var(--accent)]"
+                : "text-[12.5px] text-[var(--accent)]"
+            }
+          >
+            {exportError}
+          </p>
+        )}
 
         {/* Primary Export Button */}
         <PrimaryButton
-          disabled={isExporting || (mode === "audio" && !canExportAudio)}
+          disabled={isExporting || isTooLong || (mode === "audio" && !canExportAudio)}
           onClick={() => {
             if (mode === "text") void handleExportImage();
             else void handleExportAudio();

@@ -537,6 +537,8 @@ export function MoodReader({
               return (
                 <span
                   key={ayah.number}
+                  data-ayah-number={ayah.number}
+                  data-ayah-key={ayah.verseKey}
                   ref={(el) => {
                     if (el) ayahRefs.current.set(ayah.number, el);
                     else ayahRefs.current.delete(ayah.number);
@@ -550,7 +552,7 @@ export function MoodReader({
                       handleToggleAyahSelection(ayah.number);
                     }
                   }}
-                  className={`inline cursor-pointer rounded-md px-0.5 transition-colors focus:outline-none [box-decoration-break:clone] [-webkit-box-decoration-break:clone] ${
+                  className={`inline cursor-pointer touch-manipulation rounded-md px-0.5 transition-colors focus:outline-none [box-decoration-break:clone] [-webkit-box-decoration-break:clone] ${
                     isHighlighted ? "bg-[var(--accent-soft)]" : "bg-transparent"
                   }`}
                 >
@@ -594,6 +596,8 @@ export function MoodReader({
               return (
                 <article
                   key={ayah.number}
+                  data-ayah-number={ayah.number}
+                  data-ayah-key={ayah.verseKey}
                   ref={(el) => {
                     if (el) ayahRefs.current.set(ayah.number, el);
                     else ayahRefs.current.delete(ayah.number);

@@ -374,7 +374,13 @@ export function LivingQuranApp() {
   useEffect(() => {
     const pending = pendingJumpRef.current;
     if (!pending || isLoadingApi || pending.surahId !== activeSurahId) return;
-    if (!apiData?.configured || loadedVerses.length === 0) return;
+    if (
+      !apiData?.configured ||
+      loadedVerses.length === 0 ||
+      !loadedVerses[0].verseKey.startsWith(`${activeSurahId}:`)
+    ) {
+      return;
+    }
 
     const targetAyah = Math.min(seerah.ayahCount, Math.max(1, pending.ayah));
     const maxLoadedAyah = loadedVerses[loadedVerses.length - 1]?.number ?? 0;

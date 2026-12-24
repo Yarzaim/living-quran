@@ -1,7 +1,9 @@
-const SHELL_CACHE = "living-quran-shell-v1";
+const SHELL_CACHE = "living-quran-shell-v2";
 const API_CACHE = "living-quran-api-v1";
 const AUDIO_CACHE = "living-quran-audio-v1";
 const ACTIVE_CACHES = new Set([SHELL_CACHE, API_CACHE, AUDIO_CACHE]);
+const IS_LOCAL_DEV =
+  self.location.hostname === "localhost" || self.location.hostname === "127.0.0.1";
 
 const PRECACHE_URLS = [
   "/",
@@ -92,7 +94,12 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // 2. Static assets (/_next/static/*, /icons/*, /manifest.json): Stale-While-Revalidate
+  // 2. Static assets (/_next/static/*, /icons/*, /manifest.json)
+  // On localhost dev, bypass SW cache for /_next/static/* so HMR/edits are never stale!
+  if (IS_LOCAL_DEV && url.pathname.startsWith("/_next/static/")) {
+    return;
+  }
+
   if (
     url.pathname.startsWith("/_next/static/") ||
     url.pathname.startsWith("/icons/") ||
