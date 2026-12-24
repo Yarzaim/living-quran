@@ -168,10 +168,10 @@ export function SheetShell({
                   </h2>
                   {subtitle && (
                     <p
-                      className={`mt-0.5 truncate ${
+                      className={`mt-0.5 ${
                         dir === "rtl"
                           ? "urdu-nastaliq text-[12.5px] text-[var(--muted)]"
-                          : "text-[12px] text-[var(--muted)]"
+                          : "text-[12px] leading-snug text-[var(--muted)]"
                       }`}
                     >
                       {subtitle}

@@ -149,6 +149,11 @@ body {
   overflow: visible;
 }
 
+/* OpenType mark positioning for Uthmani & IndoPak waqf signs (never alters text) */
+.font-arabic {
+  font-feature-settings: "ccmp" 1, "mark" 1, "mkmk" 1, "liga" 1;
+}
+
 /* Hide scrollbars cleanly */
 .no-scrollbar::-webkit-scrollbar {
   display: none;

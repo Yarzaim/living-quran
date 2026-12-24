@@ -309,33 +309,37 @@ export function WordTooltip({
                   {matchedRoot.concept[lang]}
                 </p>
 
-                <div dir="ltr" className="flex flex-wrap items-center gap-1.5">
-                  {matchedRoot.occurrences.map((occ) => {
-                    const locked = isPrelive && occ.surahId > 2;
-                    const isCurrentAyah =
-                      occ.surahId === currentSurahId && occ.ayah === currentAyahNumber;
-                    return (
-                      <button
-                        key={occ.label}
-                        type="button"
-                        disabled={locked || isCurrentAyah}
-                        onClick={() => {
-                          onClose();
-                          onJumpToAyah(occ.surahId, occ.ayah);
-                        }}
-                        className={`rounded-full border px-2.5 py-1 text-[12px] font-medium transition-colors ${
-                          isCurrentAyah
-                            ? "border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent)] cursor-default"
-                            : locked
-                            ? "border-[var(--hairline)] bg-[var(--surface)] text-[var(--muted)] opacity-50 cursor-default"
-                            : "border-[var(--hairline)] bg-[var(--surface)] text-[var(--text)] hover:border-[var(--accent-border)]"
-                        }`}
-                      >
-                        {occ.label}
-                      </button>
-                    );
-                  })}
-                </div>
+                {(() => {
+                  const otherOccurrences = matchedRoot.occurrences.filter(
+                    (occ) => !(occ.surahId === currentSurahId && occ.ayah === currentAyahNumber)
+                  );
+                  if (otherOccurrences.length === 0) return null;
+                  return (
+                    <div dir="ltr" className="flex flex-wrap items-center gap-1.5">
+                      {otherOccurrences.map((occ) => {
+                        const locked = isPrelive && occ.surahId > 2;
+                        return (
+                          <button
+                            key={occ.label}
+                            type="button"
+                            disabled={locked}
+                            onClick={() => {
+                              onClose();
+                              onJumpToAyah(occ.surahId, occ.ayah);
+                            }}
+                            className={`rounded-full border px-2.5 py-1 text-[12px] font-medium transition-colors ${
+                              locked
+                                ? "border-[var(--hairline)] bg-[var(--surface)] text-[var(--muted)] opacity-50 cursor-default"
+                                : "border-[var(--hairline)] bg-[var(--surface)] text-[var(--text)] hover:border-[var(--accent-border)]"
+                            }`}
+                          >
+                            {occ.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  );
+                })()}
               </div>
             )}
 

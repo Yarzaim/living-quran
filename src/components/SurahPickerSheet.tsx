@@ -1,11 +1,14 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Check, Lock, Search } from "lucide-react";
+import { Check, Search } from "lucide-react";
 import { SheetShell } from "./SheetShell";
-import { QURAN_SURAH_INDEX } from "@/data/quran-index";
+import { SegmentedControl } from "./ui/Primitives";
+import { QURAN_JUZ_INDEX, QURAN_SURAH_INDEX, QURAN_SURAH_MAP } from "@/data/quran-index";
 import { getUiStrings } from "@/lib/i18n";
-import type { EraTheme, LanguageCode } from "@/types/surah";
+import type { LanguageCode } from "@/types/surah";
+
+type PickerTab = "surahs" | "juz";
 
 interface SurahPickerSheetProps {
   isOpen: boolean;
@@ -14,11 +17,17 @@ interface SurahPickerSheetProps {
   apiEnvironment?: "production" | "prelive";
   lang: LanguageCode;
   onSelectSurah: (id: number) => void;
+  onJumpToAyah?: (surahId: number, ayahNumber: number) => void;
   onClose: () => void;
 }
 
-type EraFilter = "all" | EraTheme;
-
+/**
+ * Phase 4 Surah & Juz Picker Sheet:
+ * - Search + Surahs | Juz switch
+ * - Unavailable surahs dimmed with "Coming soon" (zero "Prod"/"Prelive" jargon)
+ * - Shows "Last read: ayah N" (never "Saved at")
+ * - Token-only, 44px touch targets, zero hardcoded hex
+ */
 export function SurahPickerSheet({
   isOpen,
   activeSurahId,
@@ -26,45 +35,58 @@ export function SurahPickerSheet({
   apiEnvironment,
   lang,
   onSelectSurah,
+  onJumpToAyah,
   onClose,
 }: SurahPickerSheetProps) {
+  const [tab, setTab] = useState<PickerTab>("surahs");
   const [query, setQuery] = useState("");
-  const [eraFilter, setEraFilter] = useState<EraFilter>("all");
   const t = getUiStrings(lang);
   const isUrdu = lang === "ur";
   const isPrelive = apiEnvironment !== "production";
 
-  const filtered = useMemo(() => {
+  const filteredSurahs = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return QURAN_SURAH_INDEX.filter((s) => {
-      if (eraFilter !== "all" && s.era !== eraFilter) return false;
-      if (!q) return true;
-      return (
+    if (!q) return QURAN_SURAH_INDEX;
+    return QURAN_SURAH_INDEX.filter(
+      (s) =>
         String(s.id).includes(q) ||
         s.name.toLowerCase().includes(q) ||
         s.arabicName.includes(query.trim()) ||
         s.urduName.includes(query.trim())
-      );
-    });
-  }, [query, eraFilter]);
+    );
+  }, [query]);
+
+  const filteredJuz = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return QURAN_JUZ_INDEX;
+    return QURAN_JUZ_INDEX.filter(
+      (j) =>
+        String(j.id).includes(q) ||
+        j.name.toLowerCase().includes(q) ||
+        j.arabicName.includes(query.trim())
+    );
+  }, [query]);
 
   return (
     <SheetShell
       isOpen={isOpen}
       onClose={onClose}
-      title={t.surahsCountLabel}
-      subtitle={
-        isPrelive ? t.surahPickerSubtitlePrelive : t.surahPickerSubtitleProd
-      }
+      title={t.allSurahsAndJuz}
+      dir={isUrdu ? "rtl" : "ltr"}
+      doneLabel={t.close}
       fullHeight
-      doneLabel={t.done}
     >
-      <div dir="ltr" className="space-y-4">
+      <div className="space-y-4">
         {/* Search Input */}
         <div className="relative">
-          <Search className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-white/40" />
+          <Search
+            className={`pointer-events-none absolute top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--muted)] ${
+              isUrdu ? "right-3.5" : "left-3.5"
+            }`}
+          />
           <input
             type="text"
+            dir={isUrdu ? "rtl" : "ltr"}
             inputMode="search"
             enterKeyHint="search"
             spellCheck={false}
@@ -74,149 +96,168 @@ export function SurahPickerSheet({
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder={t.surahSearchPlaceholder}
-            className="w-full min-h-[46px] rounded-2xl border border-white/10 bg-white/[0.05] pl-10 pr-4 text-[13.5px] text-[#F5EFE2] placeholder:text-white/35 focus:border-gold-300/45 focus:outline-none"
+            className={`w-full min-h-[44px] rounded-xl border border-[var(--hairline)] bg-[var(--surface)] pl-10 pr-10 text-[var(--text)] placeholder:text-[var(--muted)] focus:border-[var(--accent-border)] focus:outline-none ${
+              isUrdu ? "urdu-nastaliq text-[13.5px]" : "text-[14px]"
+            }`}
           />
         </div>
 
-        {/* Era Filter Pills */}
-        <div className="flex items-center gap-2">
-          {(
-            [
-              { id: "all", label: t.allFilter },
-              { id: "makki", label: t.makki },
-              { id: "madani", label: t.madani },
-            ] as { id: EraFilter; label: string }[]
-          ).map((f) => {
-            const active = eraFilter === f.id;
-            return (
-              <button
-                key={f.id}
-                type="button"
-                onClick={() => setEraFilter(f.id)}
-                className={`min-h-[36px] rounded-full px-3.5 text-[12px] font-medium transition-colors ${
-                  active
-                    ? "bg-gold-400/22 text-gold-100 border border-gold-300/40"
-                    : "bg-white/[0.05] text-white/60 border border-white/[0.07] hover:text-white"
-                }`}
-              >
-                {f.label}
-              </button>
-            );
-          })}
-        </div>
+        {/* Surahs | Juz Switch */}
+        <SegmentedControl<PickerTab>
+          ariaLabel={t.allSurahsAndJuz}
+          value={tab}
+          onChange={setTab}
+          options={[
+            { value: "surahs", label: t.surahs, isUrdu },
+            { value: "juz", label: t.juzTabLabel, isUrdu },
+          ]}
+        />
 
-        {/* All 114 Surahs List */}
-        <div className="divide-y divide-white/10">
-          {filtered.map((s) => {
-            const isSelected = s.id === activeSurahId;
-            const isPreliveLocked = isPrelive && !s.preliveAvailable;
-            const savedAyah = savedAyahBySurah[s.id] ?? 1;
+        {tab === "surahs" ? (
+          <div className="divide-y divide-[var(--hairline)] border-t border-[var(--hairline)]">
+            {filteredSurahs.map((s) => {
+              const isSelected = s.id === activeSurahId;
+              const isUnavailable = isPrelive && !s.preliveAvailable;
+              const lastReadAyah = savedAyahBySurah[s.id];
 
-            return (
-              <div
-                key={s.id}
-                className={`w-full min-h-[60px] flex items-center justify-between gap-2.5 py-3 ${
-                  isPreliveLocked ? "opacity-60" : ""
-                }`}
-              >
+              return (
                 <button
+                  key={s.id}
                   type="button"
+                  disabled={isUnavailable}
                   onClick={() => {
                     onSelectSurah(s.id);
                     onClose();
                   }}
-                  className="flex flex-1 min-w-0 items-center gap-3 text-left transition-colors hover:text-gold-100 active:opacity-80"
+                  dir="ltr"
+                  className={`w-full min-h-[60px] flex items-center justify-between gap-3 py-3 text-left transition-opacity ${
+                    isUnavailable ? "opacity-45 cursor-not-allowed" : "hover:opacity-85"
+                  }`}
                 >
-                  <span
-                    className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[12px] font-semibold tabular-nums ${
-                      isSelected
-                        ? "bg-gold-400/22 text-gold-200 border border-gold-300/40"
-                        : "bg-white/[0.05] text-white/60 border border-white/[0.08]"
-                    }`}
-                  >
-                    {s.id}
-                  </span>
+                  <div className="flex items-center gap-3 min-w-0">
+                    <span
+                      className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full border text-[12px] font-semibold tabular-nums ${
+                        isSelected
+                          ? "border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent)]"
+                          : "border-[var(--hairline)] bg-[var(--surface)] text-[var(--muted)]"
+                      }`}
+                    >
+                      {s.id}
+                    </span>
 
-                  <div className="min-w-0">
-                    {isUrdu ? (
-                      <>
-                        <div className="flex items-center gap-2 min-w-0">
-                          <span
-                            dir="rtl"
-                            lang="ar"
-                            className="font-arabic text-[17px] leading-[1.45] font-medium text-[#F5EFE2] shrink-0"
-                          >
-                            {s.arabicName}
-                          </span>
-                          <span className="text-[12px] text-[var(--ink-muted)] truncate">
-                            {s.name}
-                          </span>
-                        </div>
-                        <p
-                          dir="rtl"
-                          className="mt-0.5 inline-flex max-w-full items-center gap-1.5 text-[11px] text-[var(--ink-muted)] overflow-visible"
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span
+                          className={`truncate font-medium text-[var(--text)] ${
+                            isUrdu ? "font-arabic text-[17px]" : "text-[14.5px]"
+                          }`}
                         >
-                          <span className="font-urdu text-[11.5px] leading-[1.75]">
-                            {s.era === "madani" ? t.madani : t.makki}
-                          </span>
-                          <span className="opacity-50">·</span>
-                          <span className="font-urdu text-[11.5px] leading-[1.75]">
-                            <bdi dir="ltr" className="font-sans text-[11px] tabular-nums">
-                              {s.ayahCount}
-                            </bdi>{" "}
-                            {t.ayahs}
-                          </span>
-                          {!isPreliveLocked && savedAyah > 1 && (
-                            <>
-                              <span className="opacity-50">·</span>
-                              <span className="font-urdu text-[11px] leading-[1.75]">
-                                {t.savedAtAyahLabel}{" "}
-                                <bdi dir="ltr" className="font-sans text-[10.5px] tabular-nums">
-                                  {savedAyah}
-                                </bdi>
-                              </span>
-                            </>
-                          )}
-                        </p>
-                      </>
-                    ) : (
-                      <>
-                        <div className="flex items-center gap-2">
-                          <span className="text-[14px] font-semibold text-[#F5EFE2] truncate">
+                          {isUrdu ? s.arabicName : s.name}
+                        </span>
+                        {isUrdu && (
+                          <span className="text-[12px] text-[var(--muted)] truncate">
                             {s.name}
                           </span>
-                          <span
-                            dir="rtl"
-                            className="font-arabic text-[15px] text-gold-300/75 shrink-0"
-                          >
-                            {s.arabicName}
-                          </span>
-                        </div>
-                        <p className="mt-0.5 text-[11px] text-white/50 truncate">
-                          {s.era === "madani" ? t.madani : t.makki} · {s.ayahCount} {t.ayahs}
-                          {!isPreliveLocked && savedAyah > 1
-                            ? ` · ${t.savedAtAyahLabel} ${savedAyah}`
-                            : ""}
-                        </p>
-                      </>
+                        )}
+                      </div>
+
+                      <p className="mt-0.5 text-[12px] text-[var(--muted)] flex flex-wrap items-center gap-1.5">
+                        {isUnavailable ? (
+                          <span>{t.comingSoon}</span>
+                        ) : (
+                          <>
+                            <span className={isUrdu ? "font-urdu text-[12px] leading-[1.6]" : ""}>
+                              {s.era === "madani" ? t.madani : t.makki}
+                            </span>
+                            <span className="opacity-50">·</span>
+                            <span className="tabular-nums">
+                              {s.ayahCount} {t.ayahs.toLowerCase()}
+                            </span>
+                            {lastReadAyah && (
+                              <>
+                                <span className="opacity-50">·</span>
+                                <span className="text-[var(--accent)] font-medium">
+                                  {t.lastReadAyahPrefix}{" "}
+                                  <bdi dir="ltr" className="font-sans tabular-nums">
+                                    {lastReadAyah}
+                                  </bdi>
+                                </span>
+                              </>
+                            )}
+                          </>
+                        )}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2 shrink-0">
+                    {!isUrdu && (
+                      <span
+                        dir="rtl"
+                        lang="ar"
+                        className="font-arabic text-[17px] text-[var(--muted)]"
+                      >
+                        {s.arabicName}
+                      </span>
+                    )}
+                    {isSelected && !isUnavailable && (
+                      <Check className="w-4 h-4 text-[var(--accent)] shrink-0" />
                     )}
                   </div>
                 </button>
-
-                <div className="flex items-center gap-2 shrink-0">
-                  {isPreliveLocked ? (
-                    <span className="inline-flex items-center gap-1 rounded-full border border-white/10 bg-white/[0.05] px-2.5 py-1 text-[10px] font-medium text-white/55 whitespace-nowrap">
-                      <Lock className="w-3 h-3" />
-                      {t.productionShort}
+              );
+            })}
+          </div>
+        ) : (
+          <div className="divide-y divide-[var(--hairline)] border-t border-[var(--hairline)]">
+            {filteredJuz.map((juz) => {
+              const startMeta = QURAN_SURAH_MAP[juz.startSurah];
+              const isUnavailable = isPrelive && juz.startSurah > 2;
+              return (
+                <button
+                  key={juz.id}
+                  type="button"
+                  disabled={isUnavailable}
+                  onClick={() => {
+                    if (onJumpToAyah) {
+                      onJumpToAyah(juz.startSurah, juz.startAyah);
+                    } else {
+                      onSelectSurah(juz.startSurah);
+                    }
+                    onClose();
+                  }}
+                  dir="ltr"
+                  className={`w-full min-h-[60px] flex items-center justify-between gap-3 py-3 text-left transition-opacity ${
+                    isUnavailable ? "opacity-45 cursor-not-allowed" : "hover:opacity-85"
+                  }`}
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[var(--hairline)] bg-[var(--surface)] text-[12px] font-semibold tabular-nums text-[var(--muted)]">
+                      {juz.id}
                     </span>
-                  ) : (
-                    isSelected && <Check className="w-4 h-4 text-gold-300 shrink-0" />
-                  )}
-                </div>
-              </div>
-            );
-          })}
-        </div>
+                    <div className="min-w-0">
+                      <p className="text-[14.5px] font-medium text-[var(--text)] truncate">
+                        {t.juzTabLabel} {juz.id} · {juz.name}
+                      </p>
+                      <p className="mt-0.5 text-[12px] text-[var(--muted)] tabular-nums">
+                        {isUnavailable
+                          ? t.comingSoon
+                          : `${t.startsAt} ${startMeta?.name ?? ""} ${juz.startSurah}:${juz.startAyah}`}
+                      </p>
+                    </div>
+                  </div>
+                  <span
+                    dir="rtl"
+                    lang="ar"
+                    className="font-arabic text-[16px] text-[var(--muted)] shrink-0"
+                  >
+                    {juz.arabicName}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        )}
       </div>
     </SheetShell>
   );

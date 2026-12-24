@@ -246,20 +246,13 @@ export async function exportSyncedAudioClip(
   const sansFont = resolveFontFamily("--font-plus-jakarta", "system-ui, sans-serif");
 
   const palette = getSharePalette(options.paletteId);
-  const loadedPhoto =
-    options.bgStyle === "photo" && options.photoObjectUrl
-      ? await loadPhotoElement(options.photoObjectUrl)
-      : null;
-
-  // When a Photo is active, always use crisp white ink over the tonal dark scrim
-  const usePhotoInk = Boolean(loadedPhoto);
-  const primaryInk = usePhotoInk ? "#F8F5EE" : palette.textPrimary;
-  const secondaryInk = usePhotoInk ? "rgba(248, 245, 238, 0.76)" : palette.textSecondary;
-  const quietestInk = usePhotoInk ? "rgba(248, 245, 238, 0.44)" : palette.textQuietest;
-  const tileBg = usePhotoInk ? "rgba(255, 255, 255, 0.16)" : palette.tileBg;
-  const tileInk = usePhotoInk ? "#F8F5EE" : palette.tileText;
-  const progTrack = usePhotoInk ? "rgba(255, 255, 255, 0.22)" : palette.progressTrack;
-  const progFill = usePhotoInk ? "#F8F5EE" : palette.progressFill;
+  const primaryInk = palette.textPrimary;
+  const secondaryInk = palette.textSecondary;
+  const quietestInk = palette.textQuietest;
+  const tileBg = palette.tileBg;
+  const tileInk = palette.tileText;
+  const progTrack = palette.progressTrack;
+  const progFill = palette.progressFill;
 
   const maxDurationCap =
     options.slides.length === 1
@@ -276,11 +269,6 @@ export async function exportSyncedAudioClip(
   canvas.height = CANVAS_H;
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("Unable to initialize 2D canvas.");
-
-  const grainPattern =
-    options.bgStyle === "grain"
-      ? ctx.createPattern(buildGrainTileCanvas(palette.isLight), "repeat")
-      : null;
 
   const audio = new Audio();
   audio.crossOrigin = "anonymous";
@@ -354,12 +342,8 @@ export async function exportSyncedAudioClip(
   };
 
   const drawFrame = (nowMs: number, elapsedRatio: number) => {
-    // 1. Full-Bleed Background (Solid / Gradient / Geometric / Grain / Photo + Scrim)
-    if (loadedPhoto) {
-      drawCoverImage(ctx, loadedPhoto);
-      ctx.fillStyle = palette.scrimRgba;
-      ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
-    } else if (options.bgStyle === "gradient") {
+    // 1. Full-Bleed Background (Solid / Gradient / Geometric)
+    if (options.bgStyle === "gradient") {
       const grad = ctx.createLinearGradient(0, 0, CANVAS_W, CANVAS_H);
       grad.addColorStop(0, palette.gradStart);
       grad.addColorStop(1, palette.gradEnd);
@@ -371,9 +355,6 @@ export async function exportSyncedAudioClip(
 
       if (options.bgStyle === "geometric") {
         drawGeometricPattern(ctx, palette.patternStroke);
-      } else if (options.bgStyle === "grain" && grainPattern) {
-        ctx.fillStyle = grainPattern;
-        ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
       }
     }
 

@@ -365,7 +365,58 @@ export function HomeView({
           </span>
         </button>
 
-        {/* 4. Ayah for Today (Date-Picked from Loadable Surahs, Arabic Above Translation, Never Truncated) */}
+        {/* 4. Three Destination Rows */}
+        <section className="divide-y divide-[var(--hairline)] border-t border-b border-[var(--hairline)]">
+          <ListRow
+            dir={isUrdu ? "rtl" : "ltr"}
+            title={
+              <span className={isUrdu ? "urdu-nastaliq text-[15px]" : ""}>
+                {t.allSurahsAndJuz}
+              </span>
+            }
+            onClick={onOpenSurahPicker}
+          />
+          <ListRow
+            dir={isUrdu ? "rtl" : "ltr"}
+            title={
+              <span className={isUrdu ? "urdu-nastaliq text-[15px]" : ""}>
+                {t.understandYourSalah}
+              </span>
+            }
+            onClick={() => setIsSalahOpen(true)}
+          />
+          <ListRow
+            dir={isUrdu ? "rtl" : "ltr"}
+            title={
+              <span className={isUrdu ? "urdu-nastaliq text-[15px]" : ""}>
+                {t.findByMoment}
+              </span>
+            }
+            onClick={() => setIsMomentsOpen(true)}
+          />
+        </section>
+
+        {/* 5. Saved and Notes */}
+        <section className="border-b border-[var(--hairline)]">
+          <ListRow
+            dir={isUrdu ? "rtl" : "ltr"}
+            title={
+              <span className={isUrdu ? "urdu-nastaliq text-[15px]" : ""}>
+                {t.savedAndNotes}
+              </span>
+            }
+            trailing={
+              savedTotal > 0 ? (
+                <span className="text-[13px] tabular-nums text-[var(--muted)]">
+                  {savedTotal}
+                </span>
+              ) : undefined
+            }
+            onClick={onOpenBookmarks}
+          />
+        </section>
+
+        {/* 6. Ayah for Today (Date-Picked from Loadable Surahs, Arabic Above Translation, Never Truncated) */}
         {todayMoment && (
           <section dir={isUrdu ? "rtl" : "ltr"} className="space-y-2">
             <SectionHeading dir={isUrdu ? "rtl" : "ltr"}>{t.ayahForToday}</SectionHeading>
@@ -431,57 +482,6 @@ export function HomeView({
           </section>
         )}
 
-        {/* 5. Three Destination Rows */}
-        <section className="divide-y divide-[var(--hairline)] border-t border-b border-[var(--hairline)]">
-          <ListRow
-            dir={isUrdu ? "rtl" : "ltr"}
-            title={
-              <span className={isUrdu ? "urdu-nastaliq text-[15px]" : ""}>
-                {t.allSurahsAndJuz}
-              </span>
-            }
-            onClick={onOpenSurahPicker}
-          />
-          <ListRow
-            dir={isUrdu ? "rtl" : "ltr"}
-            title={
-              <span className={isUrdu ? "urdu-nastaliq text-[15px]" : ""}>
-                {t.understandYourSalah}
-              </span>
-            }
-            onClick={() => setIsSalahOpen(true)}
-          />
-          <ListRow
-            dir={isUrdu ? "rtl" : "ltr"}
-            title={
-              <span className={isUrdu ? "urdu-nastaliq text-[15px]" : ""}>
-                {t.findByMoment}
-              </span>
-            }
-            onClick={() => setIsMomentsOpen(true)}
-          />
-        </section>
-
-        {/* 6. Saved and Notes */}
-        <section className="border-b border-[var(--hairline)]">
-          <ListRow
-            dir={isUrdu ? "rtl" : "ltr"}
-            title={
-              <span className={isUrdu ? "urdu-nastaliq text-[15px]" : ""}>
-                {t.savedAndNotes}
-              </span>
-            }
-            trailing={
-              savedTotal > 0 ? (
-                <span className="text-[13px] tabular-nums text-[var(--muted)]">
-                  {savedTotal}
-                </span>
-              ) : undefined
-            }
-            onClick={onOpenBookmarks}
-          />
-        </section>
-
         {/* 7. Quiet Weekly Line (Hidden when zero) */}
         {daysThisWeek > 0 && (
           <p
@@ -521,6 +521,19 @@ export function HomeView({
         fullHeight
       >
         <div className="space-y-6">
+          {namazData.needsScholarReview && (
+            <p
+              dir={isUrdu ? "rtl" : "ltr"}
+              className={
+                isUrdu
+                  ? "urdu-nastaliq text-[12px] text-[var(--muted)]"
+                  : "text-[12px] text-[var(--muted)]"
+              }
+            >
+              {t.notYetScholarReviewed}
+            </p>
+          )}
+
           {/* Al-Fatihah Row */}
           <button
             type="button"
@@ -768,6 +781,17 @@ export function HomeView({
               >
                 {activeMoment.comfortNote[lang]}
               </p>
+              {momentsData.needsScholarReview && (
+                <p
+                  className={
+                    isUrdu
+                      ? "urdu-nastaliq text-[12px] text-[var(--muted)] pt-1"
+                      : "text-[12px] text-[var(--muted)] pt-1"
+                  }
+                >
+                  {t.notYetScholarReviewed}
+                </p>
+              )}
             </div>
 
             {!(isPrelive && !activeMoment.preliveAvailable) && (

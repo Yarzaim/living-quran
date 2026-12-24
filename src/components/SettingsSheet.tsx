@@ -1,15 +1,14 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { Check, ChevronRight, Download, RotateCcw, Trash2, Upload } from "lucide-react";
+import { useRef, useState } from "react";
+import { Check, Download, RotateCcw, Trash2, Upload } from "lucide-react";
 import { SheetShell } from "./SheetShell";
+import { ListRow, SectionHeading, SegmentedControl } from "./ui/Primitives";
 import {
   useSettings,
   type ArabicScriptMode,
-  type LineSpacingPreset,
   type PaletteTheme,
   type PlaybackSpeed,
-  type RepeatMode,
 } from "@/context/SettingsContext";
 import { useBookmarks, type BookmarkRecord } from "@/context/BookmarksContext";
 import { useJournal, type JournalEntry } from "@/context/JournalContext";
@@ -22,6 +21,7 @@ export interface ResourceOption {
   name: string;
   author_name?: string;
   language_name?: string;
+  style?: string;
 }
 
 export interface ResourcesCatalog {
@@ -31,14 +31,6 @@ export interface ResourcesCatalog {
   urduTafsirs: ResourceOption[];
   reciters: ResourceOption[];
 }
-
-type ActivePickerKind =
-  | "enTranslation"
-  | "urTranslation"
-  | "enTafsir"
-  | "urTafsir"
-  | "reciter"
-  | null;
 
 interface SettingsSheetProps {
   isOpen: boolean;
@@ -52,178 +44,93 @@ interface SettingsSheetProps {
   isFallbackPreview: boolean;
 }
 
-function ToggleRow({
-  label,
-  hint,
-  checked,
-  onChange,
-}: {
-  label: string;
-  hint?: string;
-  checked: boolean;
-  onChange: (next: boolean) => void;
-}) {
-  return (
-    <div className="min-h-[52px] flex items-center justify-between gap-3 py-2.5">
-      <div className="min-w-0">
-        <p className="text-[13.5px] font-medium text-[#F5EFE2]">{label}</p>
-        {hint && <p className="mt-0.5 text-[11px] leading-snug text-white/45">{hint}</p>}
-      </div>
-      <button
-        type="button"
-        role="switch"
-        aria-checked={checked}
-        onClick={() => onChange(!checked)}
-        className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors ${
-          checked
-            ? "bg-gold-400/85"
-            : "bg-white/[0.12] border border-white/[0.1]"
-        }`}
-      >
-        <span
-          className={`inline-block h-5 w-5 rounded-full shadow transition-transform ${
-            checked ? "translate-x-6 bg-[#15120E]" : "translate-x-1 bg-white/80"
-          }`}
-        />
-      </button>
-    </div>
-  );
-}
+type ThemeChoice = "dark" | "parchment" | "madani";
+type PickerKind = "enTr" | "urTr" | "enTafsir" | "urTafsir" | "reciter" | null;
 
-function SegmentedRow<T extends string | number>({
-  label,
-  options,
-  value,
-  onChange,
-}: {
-  label: string;
-  options: { value: T; label: string }[];
-  value: T;
-  onChange: (next: T) => void;
-}) {
-  return (
-    <div className="py-3 space-y-2.5">
-      <p className="text-[13.5px] font-medium text-[#F5EFE2]">{label}</p>
-      <div className="flex flex-wrap gap-1.5">
-        {options.map((opt) => {
-          const active = opt.value === value;
-          return (
-            <button
-              key={String(opt.value)}
-              type="button"
-              onClick={() => onChange(opt.value)}
-              className={`min-h-[38px] rounded-full px-3.5 text-[12px] font-medium transition-colors ${
-                active
-                  ? "bg-gold-400/22 text-gold-100 border border-gold-300/40"
-                  : "bg-white/[0.05] text-white/60 border border-white/[0.07] hover:text-white/90"
-              }`}
-            >
-              {opt.label}
-            </button>
-          );
-        })}
-      </div>
-    </div>
-  );
-}
+const SPEEDS: PlaybackSpeed[] = [0.75, 1, 1.25, 1.5];
 
-function PickerTriggerRow({
-  label,
-  valueLabel,
-  onClick,
-}: {
-  label: string;
-  valueLabel: string;
-  onClick: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className="w-full min-h-[52px] flex items-center justify-between gap-3 py-2.5 text-left hover:opacity-90 transition-opacity"
-    >
-      <div className="min-w-0">
-        <p className="text-[13.5px] font-medium text-[#F5EFE2]">{label}</p>
-        <p className="mt-0.5 text-[11.5px] text-gold-200/80 truncate">{valueLabel}</p>
-      </div>
-      <ChevronRight className="w-4 h-4 text-white/40 shrink-0" />
-    </button>
-  );
-}
-
+/**
+ * Phase 4 Settings Sheet:
+ * Strictly 3 groups:
+ * 1. Reading (Language with "Roman", Theme Dark/Parchment/Madani, Translation, Script, Bismillah, Advanced -> Editions)
+ * 2. Audio (Reciter, Speed, Auto-scroll, Auto-advance)
+ * 3. Your data (Export JSON, Import JSON restoring bookmarks/notes/lastRead, Clear saved data, Reset settings, Credits)
+ * NO Offline section. Token-only, 44px touch targets, zero hardcoded hex.
+ */
 export function SettingsSheet({
   isOpen,
   onClose,
   onOpenCredits,
   onClearProgressAndCache,
   catalog,
-  sampleVerse,
-  provider,
-  environment,
-  isFallbackPreview,
+  onClearProgressAndCache: _unused,
 }: SettingsSheetProps) {
+  void _unused;
   const { settings, updateSetting, resetSettings } = useSettings();
   const { bookmarks, lastRead, replaceAllBookmarks, replaceLastRead } = useBookmarks();
   const { entries: journalEntries, replaceAllEntries } = useJournal();
   const { progress, replaceProgress } = useProgress();
-  const importInputRef = useRef<HTMLInputElement | null>(null);
-  const [activePicker, setActivePicker] = useState<ActivePickerKind>(null);
+
+  const [showAdvanced, setShowAdvanced] = useState(false);
+  const [activePicker, setActivePicker] = useState<PickerKind>(null);
   const [confirmReset, setConfirmReset] = useState(false);
   const [clearedToast, setClearedToast] = useState(false);
   const [backupNotice, setBackupNotice] = useState<string | null>(null);
-  const [offlineCacheCount, setOfflineCacheCount] = useState<number>(0);
+  const importInputRef = useRef<HTMLInputElement | null>(null);
 
-  // Inspect offline Surah API cache count whenever Settings opens
-  useEffect(() => {
-    if (!isOpen || typeof window === "undefined" || !("caches" in window)) return;
-    let cancelled = false;
-    window.caches
-      .open("living-quran-api-v1")
-      .then((cache) => cache.keys())
-      .then((keys) => {
-        if (!cancelled) setOfflineCacheCount(keys.length);
-      })
-      .catch(() => {
-        if (!cancelled) setOfflineCacheCount(0);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [isOpen]);
+  const lang = settings.lang;
+  const isUrdu = lang === "ur";
+  const t = getUiStrings(lang);
 
-  const handleClearOfflineCache = async () => {
-    if (typeof window === "undefined" || !("caches" in window)) return;
-    try {
-      await window.caches.delete("living-quran-api-v1");
-      setOfflineCacheCount(0);
-      setBackupNotice(t.cleared);
-      window.setTimeout(() => setBackupNotice(null), 2200);
-    } catch {
-      // Ignore
-    }
+  const activeThemeChoice: ThemeChoice =
+    settings.theme === "parchment"
+      ? "parchment"
+      : settings.theme === "madani"
+      ? "madani"
+      : "dark";
+
+  const handleSelectTheme = (choice: ThemeChoice) => {
+    const mapped: PaletteTheme =
+      choice === "parchment" ? "parchment" : choice === "madani" ? "madani" : "obsidian";
+    updateSetting("theme", mapped);
+  };
+
+  const activeScriptChoice: "uthmani" | "indopak" =
+    settings.arabicScript === "indopak" || (settings.arabicScript === "auto" && isUrdu)
+      ? "indopak"
+      : "uthmani";
+
+  const findLabel = (list: ResourceOption[], id: number | null, fallback: string) => {
+    if (!id) return fallback;
+    return list.find((item) => item.id === id)?.name ?? fallback;
   };
 
   const handleExportBackup = () => {
-    const payload = {
-      app: "living-quran-seerah",
-      schemaVersion: 1,
-      exportedAt: new Date().toISOString(),
-      bookmarks,
-      lastRead,
-      journal: journalEntries,
-      progress,
-    };
-    const blob = new Blob([JSON.stringify(payload, null, 2)], {
-      type: "application/json",
-    });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `living-quran-backup-${new Date().toISOString().slice(0, 10)}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
-    setBackupNotice("Backup downloaded");
-    window.setTimeout(() => setBackupNotice(null), 2800);
+    try {
+      const payload = {
+        app: "living-quran",
+        exportedAt: new Date().toISOString(),
+        bookmarks,
+        lastRead,
+        journal: journalEntries,
+        progress,
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], {
+        type: "application/json",
+      });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `living-quran-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      setBackupNotice(t.savedPrivately);
+    } catch {
+      setBackupNotice(t.retry);
+    }
+    window.setTimeout(() => setBackupNotice(null), 3000);
   };
 
   const handleImportBackup = async (file: File) => {
@@ -235,526 +142,287 @@ export function SettingsSheet({
         journal?: JournalEntry[];
         progress?: ReadingProgressState;
       };
-      const parts: string[] = [];
+      let restoredCount = 0;
       if (Array.isArray(parsed.bookmarks)) {
         replaceAllBookmarks(parsed.bookmarks);
-        parts.push(`${parsed.bookmarks.length} bookmarks`);
+        restoredCount += 1;
       }
       if (parsed.lastRead && replaceLastRead(parsed.lastRead)) {
-        parts.push("Last Read");
+        restoredCount += 1;
       }
       if (Array.isArray(parsed.journal)) {
         replaceAllEntries(parsed.journal);
-        parts.push(`${parsed.journal.length} journal`);
+        restoredCount += 1;
       }
       if (parsed.progress && typeof parsed.progress === "object") {
         replaceProgress(parsed.progress);
-        parts.push("progress");
+        restoredCount += 1;
       }
-      setBackupNotice(
-        parts.length > 0 ? `Restored ${parts.join(", ")}` : "No restorable items found"
-      );
+      setBackupNotice(restoredCount > 0 ? t.done : t.retry);
     } catch {
-      setBackupNotice("Invalid backup JSON file");
+      setBackupNotice(t.retry);
     }
     window.setTimeout(() => setBackupNotice(null), 3500);
   };
 
-  const isUrdu = settings.lang === "ur";
-  const t = getUiStrings(settings.lang);
-  const useIndoPakPreview =
-    settings.arabicScript === "indopak" ||
-    (settings.arabicScript === "auto" && isUrdu);
-
-  // Pick a rich multi-word sample verse for Live Preview (never a short Muqatta'at like الم)
-  const rawSampleArabic =
-    useIndoPakPreview && sampleVerse?.textIndopakNastaleeq
-      ? sampleVerse.textIndopakNastaleeq
-      : sampleVerse?.textUthmani ?? "";
-  const isRichSample =
-    rawSampleArabic.replace(/[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\s]/g, "").length >= 14;
-
-  const previewArabic = isRichSample
-    ? rawSampleArabic
-    : "ذَٰلِكَ ٱلْكِتَـٰبُ لَا رَيْبَ فِيهِ هُدًى لِّلْمُتَّقِينَ";
-
-  const previewTranslation = isRichSample
-    ? isUrdu
-      ? sampleVerse?.translations.ur ||
-        "یہ وہ عظیم کتاب ہے جس میں کوئی شک نہیں، پرہیزگاروں کے لیے ہدایت ہے"
-      : sampleVerse?.translations.en ||
-        "This is the Scripture in which there is no doubt, containing guidance for those who are mindful of God."
-    : isUrdu
-    ? "یہ وہ عظیم کتاب ہے جس میں کوئی شک نہیں، پرہیزگاروں کے لیے ہدایت ہے"
-    : "This is the Scripture in which there is no doubt, containing guidance for those who are mindful of God.";
-
-  const arabicLineHeight =
-    settings.lineSpacing === "compact"
-      ? 1.95
-      : settings.lineSpacing === "airy"
-      ? 2.55
-      : 2.25;
-
-  const translationLineHeight = isUrdu
-    ? settings.lineSpacing === "compact"
-      ? 2.2
-      : settings.lineSpacing === "airy"
-      ? 2.65
-      : 2.38
-    : settings.lineSpacing === "compact"
-    ? 1.45
-    : settings.lineSpacing === "airy"
-    ? 1.9
-    : 1.65;
-
-  const statusText = isFallbackPreview
-    ? "AlQuran Cloud · preview fallback"
-    : provider === "quran-foundation"
-    ? `Quran Foundation · ${environment ?? "prelive"}`
-    : "Not connected";
-
-  const findName = (list: ResourceOption[], id: number | null, fallback: string) => {
-    if (!id) return fallback;
-    return list.find((i) => i.id === id)?.name ?? fallback;
-  };
-
-  // Resolve current sub-picker configuration
-  const pickerMeta = (() => {
-    if (activePicker === "enTranslation") {
-      return {
-        title: t.enTranslation,
-        defaultLabel: "Default (Abdel Haleem)",
-        options: catalog.englishTranslations,
-        value: settings.enTranslationId,
-        onSelect: (id: number | null) => updateSetting("enTranslationId", id),
-      };
-    }
-    if (activePicker === "urTranslation") {
-      return {
-        title: t.urTranslation,
-        defaultLabel: "Default (Fatah Muhammad Jalandhari)",
-        options: catalog.urduTranslations,
-        value: settings.urTranslationId,
-        onSelect: (id: number | null) => updateSetting("urTranslationId", id),
-      };
-    }
-    if (activePicker === "enTafsir") {
-      return {
-        title: t.enTafsir,
-        defaultLabel: "Default (Ibn Kathir Abridged)",
-        options: catalog.englishTafsirs,
-        value: settings.enTafsirId,
-        onSelect: (id: number | null) => updateSetting("enTafsirId", id),
-      };
-    }
-    if (activePicker === "urTafsir") {
-      return {
-        title: t.urTafsir,
-        defaultLabel: "Default (Bayan ul Quran)",
-        options: catalog.urduTafsirs,
-        value: settings.urTafsirId,
-        onSelect: (id: number | null) => updateSetting("urTafsirId", id),
-      };
-    }
-    if (activePicker === "reciter") {
-      return {
-        title: t.reciterLabel,
-        defaultLabel: "Default (Mahmoud Khaleel Al-Husary)",
-        options: catalog.reciters,
-        value: settings.reciterId,
-        onSelect: (id: number | null) => updateSetting("reciterId", id),
-      };
-    }
-    return null;
-  })();
+  const pickerConfig: {
+    title: string;
+    options: ResourceOption[];
+    selectedId: number | null;
+    onPick: (id: number) => void;
+  } | null =
+    activePicker === "enTr"
+      ? {
+          title: t.enTranslation,
+          options: catalog.englishTranslations,
+          selectedId: settings.enTranslationId,
+          onPick: (id) => updateSetting("enTranslationId", id),
+        }
+      : activePicker === "urTr"
+      ? {
+          title: t.urTranslation,
+          options: catalog.urduTranslations,
+          selectedId: settings.urTranslationId,
+          onPick: (id) => updateSetting("urTranslationId", id),
+        }
+      : activePicker === "enTafsir"
+      ? {
+          title: t.enTafsir,
+          options: catalog.englishTafsirs,
+          selectedId: settings.enTafsirId,
+          onPick: (id) => updateSetting("enTafsirId", id),
+        }
+      : activePicker === "urTafsir"
+      ? {
+          title: t.urTafsir,
+          options: catalog.urduTafsirs,
+          selectedId: settings.urTafsirId,
+          onPick: (id) => updateSetting("urTafsirId", id),
+        }
+      : activePicker === "reciter"
+      ? {
+          title: t.reciterLabel,
+          options: catalog.reciters,
+          selectedId: settings.reciterId,
+          onPick: (id) => updateSetting("reciterId", id),
+        }
+      : null;
 
   return (
     <>
       <SheetShell
         isOpen={isOpen}
-        onClose={onClose}
+        onClose={() => {
+          setConfirmReset(false);
+          onClose();
+        }}
         title={t.settingsTitle}
-        subtitle={t.settingsSubtitle}
         dir={isUrdu ? "rtl" : "ltr"}
+        doneLabel={t.close}
         fullHeight
-        doneLabel={t.done}
       >
-        <div dir={isUrdu ? "rtl" : "ltr"} className="divide-y divide-white/10">
-          {/* 1. LANGUAGE & EDITIONS */}
-          <section className="pb-5">
-            <h3
-              className={
-                isUrdu
-                  ? "mb-1 urdu-nastaliq text-[13px] font-semibold text-gold-300/90"
-                  : "mb-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-gold-300/85"
-              }
-            >
-              {t.settingsSecLanguage}
-            </h3>
-            <SegmentedRow<LanguageCode>
-              label={t.interfaceLanguage}
-              value={settings.lang}
-              onChange={(v) => updateSetting("lang", v)}
-              options={[
-                { value: "en", label: "EN" },
-                { value: "roman", label: "Roman" },
-                { value: "ur", label: "اردو" },
-              ]}
-            />
-            <ToggleRow
-              label={t.showTranslation}
-              hint={t.showTranslationHint}
-              checked={settings.showTranslation}
-              onChange={(v) => updateSetting("showTranslation", v)}
-            />
-            <ToggleRow
-              label={t.showPronunciation}
-              hint={t.showPronunciationHint}
-              checked={settings.showPronunciation}
-              onChange={(v) => updateSetting("showPronunciation", v)}
-            />
+        <div dir={isUrdu ? "rtl" : "ltr"} className="space-y-8">
+          {/* GROUP 1: READING */}
+          <section className="space-y-4">
+            <SectionHeading dir={isUrdu ? "rtl" : "ltr"}>
+              {t.settingsGroupReading}
+            </SectionHeading>
 
-            {catalog.englishTranslations.length > 0 && (
-              <PickerTriggerRow
-                label={t.enTranslation}
-                valueLabel={findName(
-                  catalog.englishTranslations,
-                  settings.enTranslationId,
-                  "Default (Abdel Haleem)"
-                )}
-                onClick={() => setActivePicker("enTranslation")}
+            {/* Language (English | Roman | اردو) */}
+            <div className="space-y-2">
+              <p className="text-[14px] font-medium text-[var(--text)]">{t.languageLabel}</p>
+              <SegmentedControl<LanguageCode>
+                ariaLabel={t.languageLabel}
+                value={lang}
+                onChange={(val) => updateSetting("lang", val)}
+                options={[
+                  { value: "en", label: "English" },
+                  { value: "roman", label: t.languageRomanLabel },
+                  { value: "ur", label: "اردو", isUrdu: true },
+                ]}
               />
-            )}
-            {catalog.urduTranslations.length > 0 && (
-              <PickerTriggerRow
-                label={t.urTranslation}
-                valueLabel={findName(
-                  catalog.urduTranslations,
-                  settings.urTranslationId,
-                  "Default (Fatah Muhammad Jalandhari)"
-                )}
-                onClick={() => setActivePicker("urTranslation")}
-              />
-            )}
-            {catalog.englishTafsirs.length > 0 && (
-              <PickerTriggerRow
-                label={t.enTafsir}
-                valueLabel={findName(
-                  catalog.englishTafsirs,
-                  settings.enTafsirId,
-                  "Default (Ibn Kathir Abridged)"
-                )}
-                onClick={() => setActivePicker("enTafsir")}
-              />
-            )}
-            {catalog.urduTafsirs.length > 0 && (
-              <PickerTriggerRow
-                label={t.urTafsir}
-                valueLabel={findName(
-                  catalog.urduTafsirs,
-                  settings.urTafsirId,
-                  "Default (Bayan ul Quran)"
-                )}
-                onClick={() => setActivePicker("urTafsir")}
-              />
-            )}
-          </section>
+            </div>
 
-          {/* 2. SCRIPT & TYPOGRAPHY */}
-          <section className="py-5">
-            <h3
-              className={
-                isUrdu
-                  ? "mb-2 urdu-nastaliq text-[13px] font-semibold text-gold-300/90"
-                  : "mb-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-gold-300/85"
-              }
-            >
-              {t.settingsSecTypography}
-            </h3>
+            {/* Theme (Dark | Parchment | Madani) */}
+            <div className="space-y-2">
+              <p className="text-[14px] font-medium text-[var(--text)]">{t.themeLabel}</p>
+              <SegmentedControl<ThemeChoice>
+                ariaLabel={t.themeLabel}
+                value={activeThemeChoice}
+                onChange={handleSelectTheme}
+                options={[
+                  { value: "dark", label: t.themeDarkLabel, isUrdu },
+                  { value: "parchment", label: t.themeParchmentLabel, isUrdu },
+                  { value: "madani", label: t.themeMadaniLabel, isUrdu },
+                ]}
+              />
+            </div>
 
-            {/* Clean Inline Live Preview (non-sticky so it never overlaps Arabic Script controls) */}
-            <div className="my-3 py-3.5 px-4 rounded-2xl border border-[var(--hairline)] bg-white/[0.03] text-center overflow-visible">
-              <span
-                className={
-                  isUrdu
-                    ? "block mb-1.5 urdu-nastaliq text-[11.5px] text-white/55"
-                    : "block mb-1.5 text-[9.5px] uppercase tracking-[0.16em] text-white/45"
-                }
-              >
-                {t.livePreviewLabel}
-              </span>
-              <p
-                dir="rtl"
-                lang="ar"
-                className="font-arabic ayah-active-glow break-words overflow-visible"
-                style={{
-                  fontSize: `${settings.arabicFontSize}px`,
-                  lineHeight: arabicLineHeight,
-                }}
-              >
-                {previewArabic}
-              </p>
-              {settings.showTranslation && (
-                <p
+            {/* Arabic Script */}
+            <div className="space-y-2">
+              <p className="text-[14px] font-medium text-[var(--text)]">{t.arabicScript}</p>
+              <SegmentedControl<"uthmani" | "indopak">
+                ariaLabel={t.arabicScript}
+                value={activeScriptChoice}
+                onChange={(val) => updateSetting("arabicScript", val as ArabicScriptMode)}
+                options={[
+                  { value: "uthmani", label: t.scriptUthmani, isUrdu },
+                  { value: "indopak", label: t.scriptIndopak, isUrdu },
+                ]}
+              />
+            </div>
+
+            {/* Toggle rows: Translation, Bismillah, Reduced Motion */}
+            <div className="divide-y divide-[var(--hairline)] border-t border-b border-[var(--hairline)]">
+              <ToggleSettingRow
+                label={t.showTranslation}
+                checked={settings.showTranslation}
+                isUrdu={isUrdu}
+                onChange={(v) => updateSetting("showTranslation", v)}
+              />
+              <ToggleSettingRow
+                label={t.showBismillah}
+                checked={settings.showBismillah}
+                isUrdu={isUrdu}
+                onChange={(v) => updateSetting("showBismillah", v)}
+              />
+              <ToggleSettingRow
+                label={t.reducedMotion}
+                checked={settings.reducedMotion}
+                isUrdu={isUrdu}
+                onChange={(v) => updateSetting("reducedMotion", v)}
+              />
+
+              {/* Advanced (Translation & Tafsir Editions) */}
+              <div>
+                <ListRow
                   dir={isUrdu ? "rtl" : "ltr"}
-                  className={`mt-1.5 text-white/80 break-words overflow-visible ${
-                    isUrdu ? "font-urdu py-0.5" : "font-sans"
-                  }`}
-                  style={{
-                    fontSize: `${settings.translationFontSize}px`,
-                    lineHeight: translationLineHeight,
-                  }}
-                >
-                  {previewTranslation}
-                </p>
-              )}
-            </div>
-
-            <SegmentedRow<ArabicScriptMode>
-              label={t.arabicScript}
-              value={settings.arabicScript}
-              onChange={(v) => updateSetting("arabicScript", v)}
-              options={[
-                { value: "auto", label: t.scriptAuto },
-                { value: "uthmani", label: t.scriptUthmani },
-                { value: "indopak", label: t.scriptIndopak },
-              ]}
-            />
-
-            <div className="py-3 space-y-2">
-              <div className="flex items-center justify-between text-[13.5px]">
-                <span className="font-medium text-[#F5EFE2]">{t.arabicFontSize}</span>
-                <span dir="ltr" className="tabular-nums text-gold-300 text-[12px]">
-                  {settings.arabicFontSize}px
-                </span>
-              </div>
-              <input
-                dir="ltr"
-                type="range"
-                min={22}
-                max={46}
-                step={1}
-                value={settings.arabicFontSize}
-                onChange={(e) =>
-                  updateSetting("arabicFontSize", Number.parseInt(e.target.value, 10))
-                }
-                className="w-full accent-[#DFB565]"
-              />
-            </div>
-
-            <div className="py-3 space-y-2">
-              <div className="flex items-center justify-between text-[13.5px]">
-                <span className="font-medium text-[#F5EFE2]">{t.translationFontSize}</span>
-                <span dir="ltr" className="tabular-nums text-gold-300 text-[12px]">
-                  {settings.translationFontSize}px
-                </span>
-              </div>
-              <input
-                dir="ltr"
-                type="range"
-                min={13}
-                max={24}
-                step={1}
-                value={settings.translationFontSize}
-                onChange={(e) =>
-                  updateSetting("translationFontSize", Number.parseInt(e.target.value, 10))
-                }
-                className="w-full accent-[#DFB565]"
-              />
-            </div>
-
-            <SegmentedRow<LineSpacingPreset>
-              label={t.lineSpacing}
-              value={settings.lineSpacing}
-              onChange={(v) => updateSetting("lineSpacing", v)}
-              options={[
-                { value: "compact", label: t.spacingCompact },
-                { value: "comfortable", label: t.spacingComfortable },
-                { value: "airy", label: t.spacingAiry },
-              ]}
-            />
-
-            <ToggleRow
-              label={t.showBismillah}
-              checked={settings.showBismillah}
-              onChange={(v) => updateSetting("showBismillah", v)}
-            />
-          </section>
-
-          {/* 3. THEME & ATMOSPHERE */}
-          <section className="py-5">
-            <h3
-              className={
-                isUrdu
-                  ? "mb-1 urdu-nastaliq text-[13px] font-semibold text-gold-300/90"
-                  : "mb-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-gold-300/85"
-              }
-            >
-              {t.settingsSecTheme}
-            </h3>
-            <SegmentedRow<PaletteTheme>
-              label={t.paletteTheme}
-              value={settings.theme}
-              onChange={(v) => updateSetting("theme", v)}
-              options={[
-                { value: "auto", label: t.themeAuto },
-                { value: "makki", label: t.themeMakki },
-                { value: "madani", label: t.themeMadani },
-                { value: "obsidian", label: t.themeObsidian },
-                { value: "parchment", label: t.themeParchment },
-              ]}
-            />
-            <ToggleRow
-              label={t.ambientGlow}
-              checked={settings.ambientGlow}
-              onChange={(v) => updateSetting("ambientGlow", v)}
-            />
-            <ToggleRow
-              label={t.reducedMotion}
-              hint={t.reducedMotionHint}
-              checked={settings.reducedMotion}
-              onChange={(v) => updateSetting("reducedMotion", v)}
-            />
-          </section>
-
-          {/* 4. AUDIO & PLAYBACK */}
-          <section className="py-5">
-            <h3
-              className={
-                isUrdu
-                  ? "mb-1 urdu-nastaliq text-[13px] font-semibold text-gold-300/90"
-                  : "mb-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-gold-300/85"
-              }
-            >
-              {t.settingsSecAudio}
-            </h3>
-            {catalog.reciters.length > 0 && (
-              <PickerTriggerRow
-                label={t.reciterLabel}
-                valueLabel={findName(
-                  catalog.reciters,
-                  settings.reciterId,
-                  "Default (Mahmoud Khaleel Al-Husary)"
+                  title={t.advancedLabel}
+                  onClick={() => setShowAdvanced((v) => !v)}
+                />
+                {showAdvanced && (
+                  <div className="pb-2 divide-y divide-[var(--hairline)] border-t border-[var(--hairline)]">
+                    <ListRow
+                      dir={isUrdu ? "rtl" : "ltr"}
+                      title={t.enTranslation}
+                      trailing={
+                        <span className="text-[12.5px] text-[var(--muted)] truncate max-w-[140px]">
+                          {findLabel(
+                            catalog.englishTranslations,
+                            settings.enTranslationId,
+                            "Abdel Haleem"
+                          )}
+                        </span>
+                      }
+                      onClick={() => setActivePicker("enTr")}
+                    />
+                    <ListRow
+                      dir={isUrdu ? "rtl" : "ltr"}
+                      title={t.urTranslation}
+                      trailing={
+                        <span className="text-[12.5px] text-[var(--muted)] truncate max-w-[140px]">
+                          {findLabel(
+                            catalog.urduTranslations,
+                            settings.urTranslationId,
+                            "Jalandhari"
+                          )}
+                        </span>
+                      }
+                      onClick={() => setActivePicker("urTr")}
+                    />
+                    <ListRow
+                      dir={isUrdu ? "rtl" : "ltr"}
+                      title={t.enTafsir}
+                      trailing={
+                        <span className="text-[12.5px] text-[var(--muted)] truncate max-w-[140px]">
+                          {findLabel(catalog.englishTafsirs, settings.enTafsirId, "Ibn Kathir")}
+                        </span>
+                      }
+                      onClick={() => setActivePicker("enTafsir")}
+                    />
+                    <ListRow
+                      dir={isUrdu ? "rtl" : "ltr"}
+                      title={t.urTafsir}
+                      trailing={
+                        <span className="text-[12.5px] text-[var(--muted)] truncate max-w-[140px]">
+                          {findLabel(catalog.urduTafsirs, settings.urTafsirId, "Bayan ul Quran")}
+                        </span>
+                      }
+                      onClick={() => setActivePicker("urTafsir")}
+                    />
+                  </div>
                 )}
+              </div>
+            </div>
+          </section>
+
+          {/* GROUP 2: AUDIO */}
+          <section className="space-y-4">
+            <SectionHeading dir={isUrdu ? "rtl" : "ltr"}>
+              {t.settingsGroupAudio}
+            </SectionHeading>
+
+            <div className="space-y-2">
+              <p className="text-[14px] font-medium text-[var(--text)]">{t.playbackSpeed}</p>
+              <SegmentedControl<string>
+                ariaLabel={t.playbackSpeed}
+                value={String(settings.playbackSpeed)}
+                onChange={(v) => updateSetting("playbackSpeed", Number(v) as PlaybackSpeed)}
+                options={SPEEDS.map((s) => ({ value: String(s), label: `${s}×` }))}
+              />
+            </div>
+
+            <div className="divide-y divide-[var(--hairline)] border-t border-b border-[var(--hairline)]">
+              <ListRow
+                dir={isUrdu ? "rtl" : "ltr"}
+                title={t.reciterLabel}
+                trailing={
+                  <span className="text-[12.5px] text-[var(--muted)] truncate max-w-[150px]">
+                    {findLabel(catalog.reciters, settings.reciterId, "Al-Husary")}
+                  </span>
+                }
                 onClick={() => setActivePicker("reciter")}
               />
-            )}
-            <SegmentedRow<PlaybackSpeed>
-              label={t.playbackSpeed}
-              value={settings.playbackSpeed}
-              onChange={(v) => updateSetting("playbackSpeed", v)}
-              options={[
-                { value: 0.75, label: "0.75×" },
-                { value: 1, label: "1×" },
-                { value: 1.25, label: "1.25×" },
-                { value: 1.5, label: "1.5×" },
-              ]}
-            />
-            <SegmentedRow<RepeatMode>
-              label={t.repeatLabel}
-              value={settings.repeatMode}
-              onChange={(v) => updateSetting("repeatMode", v)}
-              options={[
-                { value: "off", label: t.offLabel },
-                { value: "ayah", label: t.currentAyahLabel },
-                { value: "surah", label: t.surahSingular },
-              ]}
-            />
-            <ToggleRow
-              label={t.autoScroll}
-              hint={t.autoScrollHint}
-              checked={settings.autoScroll}
-              onChange={(v) => updateSetting("autoScroll", v)}
-            />
-            <ToggleRow
-              label={t.autoAdvance}
-              hint={t.autoAdvanceHint}
-              checked={settings.autoAdvance}
-              onChange={(v) => updateSetting("autoAdvance", v)}
-            />
+              <ToggleSettingRow
+                label={t.autoScroll}
+                checked={settings.autoScroll}
+                isUrdu={isUrdu}
+                onChange={(v) => updateSetting("autoScroll", v)}
+              />
+              <ToggleSettingRow
+                label={t.autoAdvance}
+                checked={settings.autoAdvance}
+                isUrdu={isUrdu}
+                onChange={(v) => updateSetting("autoAdvance", v)}
+              />
+            </div>
           </section>
 
-          {/* 5. DISPLAY & SEERAH */}
-          <section className="py-5">
-            <h3
-              className={
-                isUrdu
-                  ? "mb-1 urdu-nastaliq text-[13px] font-semibold text-gold-300/90"
-                  : "mb-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-gold-300/85"
-              }
-            >
-              {t.settingsSecDisplay}
-            </h3>
-            <ToggleRow
-              label={t.showMoodTags}
-              checked={settings.showMoodTags}
-              onChange={(v) => updateSetting("showMoodTags", v)}
-            />
-          </section>
+          {/* GROUP 3: YOUR DATA (No Offline section) */}
+          <section className="space-y-4">
+            <SectionHeading dir={isUrdu ? "rtl" : "ltr"}>
+              {t.settingsGroupData}
+            </SectionHeading>
 
-          {/* 6. DATA, STORAGE & CREDITS */}
-          <section className="py-5 space-y-2">
-            <h3
-              className={
-                isUrdu
-                  ? "mb-1 urdu-nastaliq text-[13px] font-semibold text-gold-300/90"
-                  : "mb-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-gold-300/85"
-              }
-            >
-              {t.settingsSecData}
-            </h3>
-
-            <div className="min-h-[44px] flex items-center justify-between text-[13px]">
-              <span className="text-white/55">{t.dataProvider}</span>
-              <span dir="ltr" className="font-medium text-gold-200">{statusText}</span>
-            </div>
-
-            {/* Offline Cache Row */}
-            <div className="min-h-[44px] flex items-center justify-between gap-2 text-[13px]">
-              <div className="min-w-0">
-                <span className="text-white/55">{t.offlineCacheLabel}</span>
-                <p className="text-[11px] text-white/45">
-                  {offlineCacheCount > 0 ? (
-                    <>
-                      <bdi dir="ltr" className="tabular-nums">
-                        {offlineCacheCount}
-                      </bdi>{" "}
-                      {t.offlineCacheCount}
-                    </>
-                  ) : (
-                    t.offlineCacheEmpty
-                  )}
-                </p>
-              </div>
-              {offlineCacheCount > 0 && (
-                <button
-                  type="button"
-                  onClick={() => void handleClearOfflineCache()}
-                  className="min-h-[32px] rounded-full border border-white/[0.12] bg-white/[0.04] px-3 text-[11.5px] font-medium text-gold-200 hover:bg-white/[0.08] shrink-0"
-                >
-                  {t.clearLabel}
-                </button>
-              )}
-            </div>
-
-            {/* Export / Import Private Data (Bookmarks, Notes, Journal, Progress) */}
-            <div dir="ltr" className="flex items-center gap-2 py-1">
+            <div dir="ltr" className="grid grid-cols-2 gap-2">
               <button
                 type="button"
                 onClick={handleExportBackup}
-                className="flex-1 min-h-[42px] inline-flex items-center justify-center gap-1.5 rounded-xl border border-white/[0.11] bg-white/[0.04] px-3 text-[12px] font-medium text-[#F5EFE2] hover:border-gold-300/35 hover:text-gold-200 transition-colors"
+                className="min-h-[44px] inline-flex items-center justify-center gap-2 rounded-xl border border-[var(--hairline)] bg-[var(--surface)] px-3 text-[13px] font-medium text-[var(--text)] hover:border-[var(--accent-border)] transition-colors"
               >
-                <Download className="w-3.5 h-3.5 text-gold-300" />
+                <Download className="w-4 h-4 text-[var(--accent)]" />
                 <span>{t.exportJson}</span>
               </button>
+
               <button
                 type="button"
                 onClick={() => importInputRef.current?.click()}
-                className="flex-1 min-h-[42px] inline-flex items-center justify-center gap-1.5 rounded-xl border border-white/[0.11] bg-white/[0.04] px-3 text-[12px] font-medium text-[#F5EFE2] hover:border-gold-300/35 hover:text-gold-200 transition-colors"
+                className="min-h-[44px] inline-flex items-center justify-center gap-2 rounded-xl border border-[var(--hairline)] bg-[var(--surface)] px-3 text-[13px] font-medium text-[var(--text)] hover:border-[var(--accent-border)] transition-colors"
               >
-                <Upload className="w-3.5 h-3.5 text-gold-300" />
+                <Upload className="w-4 h-4 text-[var(--accent)]" />
                 <span>{t.importJson}</span>
               </button>
+
               <input
                 ref={importInputRef}
                 type="file"
@@ -767,125 +435,159 @@ export function SettingsSheet({
                 }}
               />
             </div>
+
             {backupNotice && (
-              <p className="text-[11.5px] text-gold-300 text-center">{backupNotice}</p>
+              <p className="text-[12.5px] text-[var(--accent)]">{backupNotice}</p>
             )}
 
-            <button
-              type="button"
-              onClick={() => {
-                onClearProgressAndCache();
-                setClearedToast(true);
-                window.setTimeout(() => setClearedToast(false), 2500);
-              }}
-              className="w-full min-h-[48px] flex items-center justify-between text-[13.5px] text-white/82 hover:text-gold-200 transition-colors"
-            >
-              <span className="inline-flex items-center gap-2.5">
-                <Trash2 className="w-4 h-4 text-white/48 shrink-0" />
-                <span>{t.clearProgressCache}</span>
-              </span>
-              {clearedToast && <span className="text-[11.5px] text-gold-300">{t.cleared}</span>}
-            </button>
+            <div className="divide-y divide-[var(--hairline)] border-t border-b border-[var(--hairline)]">
+              <ListRow
+                dir={isUrdu ? "rtl" : "ltr"}
+                title={clearedToast ? t.cleared : t.clearProgressCache}
+                showChevron={false}
+                trailing={<Trash2 className="w-4 h-4 text-[var(--muted)]" />}
+                onClick={() => {
+                  onClearProgressAndCache();
+                  setClearedToast(true);
+                  window.setTimeout(() => setClearedToast(false), 2500);
+                }}
+              />
 
-            {!confirmReset ? (
-              <button
-                type="button"
-                onClick={() => setConfirmReset(true)}
-                className="w-full min-h-[48px] flex items-center gap-2.5 text-[13.5px] text-amber-200/85 hover:text-amber-100 transition-colors"
-              >
-                <RotateCcw className="w-4 h-4 shrink-0" />
-                <span>{t.resetAllSettings}</span>
-              </button>
-            ) : (
-              <div className="min-h-[52px] flex items-center justify-between gap-2">
-                <span className="text-[12.5px] text-amber-200">{t.resetConfirmPrompt}</span>
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setConfirmReset(false)}
-                    className="min-h-[38px] rounded-full border border-white/15 px-3.5 text-[11.5px] text-white/70 hover:text-white"
-                  >
-                    {t.cancel}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      resetSettings();
-                      setConfirmReset(false);
-                    }}
-                    className="min-h-[38px] rounded-full bg-amber-400/25 border border-amber-300/40 px-3.5 text-[11.5px] font-medium text-amber-100 hover:bg-amber-400/35"
-                  >
-                    {t.confirm}
-                  </button>
+              {confirmReset ? (
+                <div className="py-3 flex items-center justify-between gap-2">
+                  <span className="text-[13px] text-[var(--text)]">{t.resetConfirmPrompt}</span>
+                  <div dir="ltr" className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setConfirmReset(false)}
+                      className="min-h-[36px] rounded-xl border border-[var(--hairline)] px-3 text-[12.5px] text-[var(--muted)]"
+                    >
+                      {t.cancel}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        resetSettings();
+                        setConfirmReset(false);
+                      }}
+                      className="min-h-[36px] rounded-xl bg-[var(--accent)] px-3 text-[12.5px] font-semibold text-[var(--accent-ink)]"
+                    >
+                      {t.confirm}
+                    </button>
+                  </div>
                 </div>
-              </div>
-            )}
+              ) : (
+                <ListRow
+                  dir={isUrdu ? "rtl" : "ltr"}
+                  title={t.resetAllSettings}
+                  showChevron={false}
+                  trailing={<RotateCcw className="w-4 h-4 text-[var(--muted)]" />}
+                  onClick={() => setConfirmReset(true)}
+                />
+              )}
 
-            <button
-              type="button"
-              onClick={onOpenCredits}
-              className="w-full min-h-[48px] flex items-center justify-between text-[13.5px] text-white/82 hover:text-gold-200 transition-colors"
-            >
-              <span>{t.creditsAttribution}</span>
-              <ChevronRight className={`w-4 h-4 text-white/40 shrink-0 ${isUrdu ? "rotate-180" : ""}`} />
-            </button>
+              <ListRow
+                dir={isUrdu ? "rtl" : "ltr"}
+                title={t.creditsAttribution}
+                onClick={onOpenCredits}
+              />
+            </div>
           </section>
         </div>
       </SheetShell>
 
-      {/* Custom Bottom-Sheet Option Picker (replaces native <select> popups) */}
+      {/* Nested Edition / Reciter Picker */}
       <SheetShell
-        isOpen={Boolean(pickerMeta)}
+        isOpen={Boolean(pickerConfig)}
         onClose={() => setActivePicker(null)}
-        title={pickerMeta?.title ?? ""}
-        subtitle={t.selectEditionSubtitle}
-        doneLabel={t.cancel}
+        title={pickerConfig?.title ?? ""}
+        dir={isUrdu ? "rtl" : "ltr"}
+        doneLabel={t.close}
         zIndexClass="z-50"
       >
-        {pickerMeta && (
-          <div dir="ltr" className="divide-y divide-white/10">
-            <button
-              type="button"
-              onClick={() => {
-                pickerMeta.onSelect(null);
-                setActivePicker(null);
-              }}
-              className="w-full min-h-[54px] flex items-center justify-between gap-3 py-3 text-left"
-            >
-              <span className="text-[13.5px] font-medium text-[#F5EFE2]">
-                {pickerMeta.defaultLabel}
-              </span>
-              {pickerMeta.value === null && (
-                <Check className="w-4 h-4 text-gold-300 shrink-0" />
-              )}
-            </button>
-            {pickerMeta.options.map((opt) => {
-              const active = pickerMeta.value === opt.id;
-              return (
-                <button
-                  key={opt.id}
-                  type="button"
-                  onClick={() => {
-                    pickerMeta.onSelect(opt.id);
-                    setActivePicker(null);
-                  }}
-                  className="w-full min-h-[54px] flex items-center justify-between gap-3 py-3 text-left"
-                >
-                  <div className="min-w-0">
-                    <p className="text-[13.5px] font-medium text-[#F5EFE2] truncate">
-                      {opt.name}
-                    </p>
-                    {opt.author_name && (
-                      <p className="text-[11px] text-white/45 truncate">{opt.author_name}</p>
-                    )}
-                  </div>
-                  {active && <Check className="w-4 h-4 text-gold-300 shrink-0" />}
-                </button>
-              );
-            })}
+        {pickerConfig && (
+          <div className="divide-y divide-[var(--hairline)]">
+            {pickerConfig.options.length === 0 ? (
+              <p className="py-6 text-center text-[13px] text-[var(--muted)]">{t.comingSoon}</p>
+            ) : (
+              pickerConfig.options.map((opt) => {
+                const active = pickerConfig.selectedId === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => {
+                      pickerConfig.onPick(opt.id);
+                      setActivePicker(null);
+                    }}
+                    className="w-full min-h-[48px] flex items-center justify-between gap-3 py-3 text-left"
+                  >
+                    <div className="min-w-0">
+                      <p
+                        className={`text-[14px] truncate ${
+                          active ? "font-semibold text-[var(--accent)]" : "text-[var(--text)]"
+                        }`}
+                      >
+                        {opt.name}
+                      </p>
+                      {opt.author_name && (
+                        <p className="text-[12px] text-[var(--muted)] truncate">
+                          {opt.author_name}
+                        </p>
+                      )}
+                    </div>
+                    {active && <Check className="w-4 h-4 text-[var(--accent)] shrink-0" />}
+                  </button>
+                );
+              })
+            )}
           </div>
         )}
       </SheetShell>
     </>
+  );
+}
+
+function ToggleSettingRow({
+  label,
+  checked,
+  isUrdu,
+  onChange,
+}: {
+  label: string;
+  checked: boolean;
+  isUrdu: boolean;
+  onChange: (next: boolean) => void;
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      onClick={() => onChange(!checked)}
+      className="w-full min-h-[52px] flex items-center justify-between gap-3 py-3 text-left"
+    >
+      <span
+        className={
+          isUrdu
+            ? "urdu-nastaliq text-[15px] font-medium text-[var(--text)]"
+            : "text-[14.5px] font-medium text-[var(--text)]"
+        }
+      >
+        {label}
+      </span>
+      <span
+        dir="ltr"
+        className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors ${
+          checked ? "bg-[var(--accent)]" : "bg-[var(--track)]"
+        }`}
+      >
+        <span
+          className={`inline-block h-4 w-4 rounded-full bg-[var(--bg)] transition-transform ${
+            checked ? "translate-x-6" : "translate-x-1"
+          }`}
+        />
+      </span>
+    </button>
   );
 }

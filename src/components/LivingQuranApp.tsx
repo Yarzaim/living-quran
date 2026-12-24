@@ -27,11 +27,10 @@ import { GlanceHeader } from "./GlanceHeader";
 import { MoodReader } from "./MoodReader";
 import { ReaderBottomBar } from "./ReaderBottomBar";
 import { ReadingDisplaySheet } from "./ReadingDisplaySheet";
-import { ExpandedPlayerTimelineSheet } from "./ExpandedPlayerTimelineSheet";
+import { AudioSheet } from "./AudioSheet";
+import { UnderstandSheet } from "./UnderstandSheet";
 import { BookmarksSheet } from "./BookmarksSheet";
 import { SurahPickerSheet } from "./SurahPickerSheet";
-import { StoryCardSheet } from "./StoryCardSheet";
-import { TafsirDrawer } from "./TafsirDrawer";
 import { SettingsSheet, type ResourceOption, type ResourcesCatalog } from "./SettingsSheet";
 import { CreditsModal } from "./CreditsModal";
 
@@ -861,6 +860,7 @@ export function LivingQuranApp() {
           apiEnvironment={apiData?.environment}
           lang={lang}
           onSelectSurah={handleSelectSurah}
+          onJumpToAyah={(surahId, ayahNum) => handleJumpToAyah(surahId, ayahNum, false)}
           onClose={() => setIsSurahSheetOpen(false)}
         />
 
@@ -875,7 +875,7 @@ export function LivingQuranApp() {
           }}
         />
 
-        <ExpandedPlayerTimelineSheet
+        <AudioSheet
           isOpen={isPlayerTimelineOpen}
           onClose={() => setIsPlayerTimelineOpen(false)}
           seerah={seerah}
@@ -883,7 +883,6 @@ export function LivingQuranApp() {
           activeAyah={activeAyah}
           totalAyahs={totalVerses}
           isPlaying={audio.isPlaying}
-          isSimulated={audio.isSimulated}
           progress={audio.progress}
           ayahElapsedMs={audio.ayahElapsedMs}
           ayahDurationMs={audio.ayahDurationMs}
@@ -904,41 +903,20 @@ export function LivingQuranApp() {
           onSeekWithinAyah={audio.seekWithinAyah}
         />
 
-        <StoryCardSheet
-          isOpen={isStoryOpen}
+        <UnderstandSheet
+          isOpen={isStoryOpen || isTafsirOpen}
           seerah={seerah}
           activeAyah={activeAyah}
-          chapterInfo={apiData?.chapterInfo ?? null}
           lang={lang}
-          onClose={() => setIsStoryOpen(false)}
-          onOpenTafsir={() => {
-            setIsStoryOpen(false);
-            setIsTafsirOpen(true);
-          }}
-          onOpenTimeline={() => {
-            setIsStoryOpen(false);
-            setIsPlayerTimelineOpen(true);
-          }}
-          onOpenShare={() => {
-            audio.pause();
-            setIsStoryOpen(false);
-            setIsShareCardOpen(true);
-          }}
-        />
-
-        <TafsirDrawer
-          isOpen={isTafsirOpen}
-          seerah={seerah}
-          lang={lang}
-          activeAyah={activeAyah}
           provider={provider}
           hasLiveData={hasLiveVerses}
-          isFallbackPreview={isFallbackPreview}
           chapterInfo={apiData?.chapterInfo ?? null}
           activeVerse={activeVerse}
           credits={apiData?.credits ?? null}
-          isApiConfigured={isApiConfigured}
-          onClose={() => setIsTafsirOpen(false)}
+          onClose={() => {
+            setIsStoryOpen(false);
+            setIsTafsirOpen(false);
+          }}
         />
 
         <SettingsSheet
