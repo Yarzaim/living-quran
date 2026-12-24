@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import {
+  buildQfCacheHeaders,
   getQfConfig,
-  QF_CACHE_CONTROL_HEADER,
   QfApiError,
   QfConfigError,
   qfFetchJson,
@@ -570,9 +570,7 @@ export async function GET(
         },
       },
       {
-        headers: {
-          "Cache-Control": QF_CACHE_CONTROL_HEADER,
-        },
+        headers: buildQfCacheHeaders(versesRes.fetchedAtMs),
       }
     );
   } catch (err) {

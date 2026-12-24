@@ -494,14 +494,17 @@ export function renderShareCardFrame(
   ctx.fillStyle = primaryInk;
   ctx.fillText(options.surahTitle, titleX, headerY + 38);
 
-  const shortReciter =
-    options.isVideoFrame && options.reciterName
-      ? options.reciterName.split(" ").slice(-1)[0]
-      : "";
-  const headerSub = shortReciter
-    ? `${options.rangeLabel} · ${shortReciter}`
+  const fullReciter =
+    options.isVideoFrame && options.reciterName ? options.reciterName.trim() : "";
+  const headerSub = fullReciter
+    ? `${options.rangeLabel} · ${fullReciter}`
     : options.rangeLabel;
-  ctx.font = `500 23px ${fonts.sansFont}`;
+  let subFontSize = 23;
+  ctx.font = `500 ${subFontSize}px ${fonts.sansFont}`;
+  while (subFontSize > 17 && ctx.measureText(headerSub).width > maxTitleW) {
+    subFontSize -= 1;
+    ctx.font = `500 ${subFontSize}px ${fonts.sansFont}`;
+  }
   ctx.fillStyle = secondaryInk;
   ctx.fillText(headerSub, titleX, headerY + 72);
 

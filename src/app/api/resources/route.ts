@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import {
+  buildQfCacheHeaders,
   getQfConfig,
-  QF_CACHE_CONTROL_HEADER,
   QfApiError,
   QfConfigError,
   qfFetchJson,
@@ -61,11 +61,13 @@ export async function GET() {
       qfFetchJson<{ tafsirs: QfTafsirResource[] }>("/resources/tafsirs").catch(() => ({
         data: { tafsirs: [] as QfTafsirResource[] },
         cachedAt: new Date().toISOString(),
+        fetchedAtMs: Date.now(),
         fromCache: false,
       })),
       qfFetchJson<{ reciters: QfChapterReciter[] }>("/resources/chapter_reciters").catch(() => ({
         data: { reciters: [] as QfChapterReciter[] },
         cachedAt: new Date().toISOString(),
+        fetchedAtMs: Date.now(),
         fromCache: false,
       })),
     ]);
@@ -143,9 +145,9 @@ export async function GET() {
         })),
       },
       {
-        headers: {
-          "Cache-Control": QF_CACHE_CONTROL_HEADER,
-        },
+        headers: buildQfCacheHeaders(
+          Math.min(translationsRes.fetchedAtMs, tafsirsRes.fetchedAtMs, recitersRes.fetchedAtMs)
+        ),
       }
     );
   } catch (err) {

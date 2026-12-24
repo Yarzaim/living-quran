@@ -6,7 +6,6 @@ import {
   getTranslationVoiceById,
   type AudioPlaybackMode,
 } from "@/lib/translation-audio";
-import { matchCachedAudioObjectUrl } from "@/lib/offline-db";
 import type { AyahTimestamp } from "@/types/surah";
 
 export type SleepTimerMode = "off" | "15m" | "30m" | "45m" | "end_of_surah";
@@ -346,18 +345,9 @@ export function useAudioRecitation({
 
       if (loadedSourceKeyRef.current !== sourceKey) {
         el.pause();
-        const cachedObjUrl = await matchCachedAudioObjectUrl(rawUrl);
-        if (generationRef.current !== gen) {
-          if (cachedObjUrl) URL.revokeObjectURL(cachedObjUrl);
-          return;
-        }
+        if (generationRef.current !== gen) return;
         revokeActiveObjectUrl();
-        if (cachedObjUrl) {
-          activeObjectUrlRef.current = cachedObjUrl;
-          el.src = cachedObjUrl;
-        } else {
-          el.src = rawUrl;
-        }
+        el.src = rawUrl;
         loadedSourceKeyRef.current = sourceKey;
         pendingSeekSecRef.current = seekSec;
         el.playbackRate = playbackSpeedRef.current;

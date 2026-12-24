@@ -313,8 +313,7 @@ export function SearchSheet({
             b.ayahKey.includes(trimmed) ||
             b.surahName.toLowerCase().includes(rawLower) ||
             (b.note?.toLowerCase().includes(rawLower) ?? false) ||
-            (b.note?.toLowerCase().includes(lower) ?? false) ||
-            (b.translationSnippet?.toLowerCase().includes(lower) ?? false)
+            (b.note?.toLowerCase().includes(lower) ?? false)
         )
         .slice(0, 6),
       journal: journalEntries
@@ -1013,8 +1012,6 @@ export function SearchSheet({
                                 surahId: r.surahId,
                                 ayahNumber: r.ayahNumber,
                                 surahName: meta ? `Surah ${meta.name}` : `Surah ${r.surahId}`,
-                                arabicSnippet: r.arabic,
-                                translationSnippet: r.snippet,
                               })
                             }
                             aria-label={saved ? `Remove bookmark ${r.verseKey}` : `Bookmark ${r.verseKey}`}

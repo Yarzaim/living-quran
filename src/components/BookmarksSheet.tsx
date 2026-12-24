@@ -51,10 +51,6 @@ function formatRelativeTime(timestampMs: number): string {
   });
 }
 
-function cleanArabicSnippet(raw: string): string {
-  return raw.replace(/[\uE000-\uF8FF\u06DD]/g, "").replace(/\s+/g, " ").trim();
-}
-
 export function BookmarksSheet({
   isOpen,
   lang,
@@ -319,18 +315,6 @@ export function BookmarksSheet({
                               {item.ayahKey}
                             </span>
                           </div>
-                          <p
-                            dir="rtl"
-                            lang="ar"
-                            className="font-arabic text-right text-[18px] leading-[2.1] text-[#F7EFE0]/92 line-clamp-2 overflow-visible"
-                          >
-                            {cleanArabicSnippet(item.arabicSnippet)}
-                          </p>
-                          {item.translationSnippet && (
-                            <p className="text-[12px] leading-relaxed text-white/58 line-clamp-2">
-                              {item.translationSnippet}
-                            </p>
-                          )}
                         </button>
 
                         {isEditing ? (

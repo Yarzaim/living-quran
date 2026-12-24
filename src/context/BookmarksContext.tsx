@@ -14,8 +14,6 @@ export interface BookmarkRecord {
   surahId: number;
   ayahNumber: number;
   surahName: string;
-  arabicSnippet: string;
-  translationSnippet?: string;
   createdAt: number;
   note?: string;
 }
@@ -31,11 +29,10 @@ export interface LastReadRecord {
 const BOOKMARKS_STORAGE_KEY = "living-quran-bookmarks-v1";
 const LAST_READ_STORAGE_KEY = "living-quran-last-read-v1";
 
-function sanitizeArabicSnippet(raw: string): string {
-  const cleaned = raw.replace(/[\uE000-\uF8FF\u06DD]/g, "").replace(/\s+/g, " ").trim();
-  return cleaned.length > 140 ? `${cleaned.slice(0, 140).trim()}…` : cleaned;
-}
-
+/**
+ * Parses and migrates bookmarks to verse-key-only records (no Quran text or translation snippets).
+ * Preserves every existing bookmark and user note from prior localStorage versions or JSON backups.
+ */
 function parseBookmarks(raw: unknown): BookmarkRecord[] {
   if (!Array.isArray(raw)) return [];
   const valid: BookmarkRecord[] = [];
@@ -47,7 +44,6 @@ function parseBookmarks(raw: unknown): BookmarkRecord[] {
       typeof obj.surahId === "number" &&
       typeof obj.ayahNumber === "number" &&
       typeof obj.surahName === "string" &&
-      typeof obj.arabicSnippet === "string" &&
       typeof obj.createdAt === "number"
     ) {
       valid.push({
@@ -55,11 +51,8 @@ function parseBookmarks(raw: unknown): BookmarkRecord[] {
         surahId: obj.surahId,
         ayahNumber: obj.ayahNumber,
         surahName: obj.surahName,
-        arabicSnippet: sanitizeArabicSnippet(obj.arabicSnippet),
-        translationSnippet:
-          typeof obj.translationSnippet === "string" ? obj.translationSnippet : undefined,
         createdAt: obj.createdAt,
-        note: typeof obj.note === "string" ? obj.note : undefined,
+        note: typeof obj.note === "string" && obj.note.trim() ? obj.note.trim() : undefined,
       });
     }
   }
@@ -163,8 +156,11 @@ export function BookmarksProvider({ children }: { children: ReactNode }) {
         return { saved: false, record: existing };
       }
       const record: BookmarkRecord = {
-        ...entry,
-        arabicSnippet: sanitizeArabicSnippet(entry.arabicSnippet),
+        ayahKey: entry.ayahKey,
+        surahId: entry.surahId,
+        ayahNumber: entry.ayahNumber,
+        surahName: entry.surahName,
+        note: entry.note?.trim() ? entry.note.trim() : undefined,
         createdAt: Date.now(),
       };
       setBookmarks((prev) => [record, ...prev.filter((b) => b.ayahKey !== entry.ayahKey)]);

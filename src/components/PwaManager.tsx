@@ -5,20 +5,53 @@ import { WifiOff } from "lucide-react";
 import { useSettings } from "@/context/SettingsContext";
 import { getUiStrings } from "@/lib/i18n";
 
+const LEGACY_OFFLINE_DB = "living-quran-offline-v1";
+const LEGACY_CACHES = [
+  "living-quran-audio-v1",
+  "living-quran-api-v1",
+  "living-quran-api-v2",
+  "living-quran-shell-v1",
+  "living-quran-shell-v2",
+  "living-quran-shell-v3",
+];
+
 /**
- * Registers /sw.js STRICTLY in production (never in `next dev` so HMR/chunks stay clean)
- * and renders a subtle, quiet offline pill ONLY when the device is offline.
+ * Deletes any legacy offline surah text/translation/tafsir IndexedDB copies
+ * and legacy offline audio Cache Storage entries on app upgrade.
+ */
+function purgeLegacyOfflineStorage() {
+  try {
+    if (typeof indexedDB !== "undefined") {
+      indexedDB.deleteDatabase(LEGACY_OFFLINE_DB);
+    }
+  } catch {
+    // Ignore storage errors
+  }
+
+  try {
+    if (typeof caches !== "undefined") {
+      for (const name of LEGACY_CACHES) {
+        void caches.delete(name).catch(() => {});
+      }
+    }
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+/**
+ * Registers /sw.js in production, purges legacy offline Quran text/audio storage on upgrade,
+ * and renders a subtle offline indicator when the device is offline.
  */
 export function PwaManager() {
   const { settings } = useSettings();
   const [isOffline, setIsOffline] = useState(false);
 
   useEffect(() => {
-    if (
-      process.env.NODE_ENV === "production" &&
-      typeof window !== "undefined" &&
-      "serviceWorker" in navigator
-    ) {
+    if (typeof window === "undefined") return;
+    purgeLegacyOfflineStorage();
+
+    if (process.env.NODE_ENV === "production" && "serviceWorker" in navigator) {
       navigator.serviceWorker.register("/sw.js").catch(() => {
         // Ignore registration errors in restricted webviews
       });

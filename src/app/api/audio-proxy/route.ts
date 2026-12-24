@@ -109,7 +109,7 @@ export async function GET(request: Request) {
     const responseHeaders = new Headers();
     responseHeaders.set("Content-Type", upstream.headers.get("content-type") ?? "audio/mpeg");
     responseHeaders.set("Accept-Ranges", upstream.headers.get("accept-ranges") ?? "bytes");
-    responseHeaders.set("Cache-Control", "public, max-age=86400, stale-while-revalidate=3600");
+    responseHeaders.set("Cache-Control", "public, max-age=86400");
 
     const contentLength = upstream.headers.get("content-length");
     if (contentLength) responseHeaders.set("Content-Length", contentLength);

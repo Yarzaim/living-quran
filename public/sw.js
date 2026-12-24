@@ -1,7 +1,9 @@
-const SHELL_CACHE = "living-quran-shell-v3";
-const API_CACHE = "living-quran-api-v2";
-const AUDIO_CACHE = "living-quran-audio-v1";
-const ACTIVE_CACHES = new Set([SHELL_CACHE, API_CACHE, AUDIO_CACHE]);
+const SHELL_CACHE = "living-quran-shell-v4";
+const API_CACHE = "living-quran-api-v3";
+// Strictly under 7 days (6 days) across server, CDN, and Service Worker combined
+const MAX_QF_AGE_MS = 6 * 24 * 60 * 60 * 1000;
+// Legacy caches (including living-quran-audio-v1) are intentionally excluded so activate deletes them
+const ACTIVE_CACHES = new Set([SHELL_CACHE, API_CACHE]);
 const IS_LOCAL_DEV =
   self.location.hostname === "localhost" || self.location.hostname === "127.0.0.1";
 
@@ -10,6 +12,38 @@ const PRECACHE_URLS = [
   "/icons/icon-192.svg",
   "/icons/icon-512.svg",
 ];
+
+function getOriginalFetchedAtMs(response) {
+  if (!response) return NaN;
+  const raw = response.headers.get("X-QF-Fetched-At");
+  if (!raw) return NaN;
+  const parsed = Number(raw);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : NaN;
+}
+
+function isExpiredQfResponse(response, nowMs = Date.now()) {
+  const fetchedAtMs = getOriginalFetchedAtMs(response);
+  if (!Number.isFinite(fetchedAtMs)) return true;
+  return nowMs - fetchedAtMs >= MAX_QF_AGE_MS;
+}
+
+async function pruneExpiredApiCache() {
+  try {
+    const cache = await caches.open(API_CACHE);
+    const keys = await cache.keys();
+    const nowMs = Date.now();
+    await Promise.all(
+      keys.map(async (req) => {
+        const res = await cache.match(req);
+        if (!res || isExpiredQfResponse(res, nowMs)) {
+          await cache.delete(req);
+        }
+      })
+    );
+  } catch {
+    // Ignore storage errors
+  }
+}
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -35,16 +69,18 @@ self.addEventListener("activate", (event) => {
           })
         )
       )
+      .then(() => pruneExpiredApiCache())
       .then(() => self.clients.claim())
   );
 });
 
 /**
- * Validates that a Quran API response is genuinely successful before caching.
- * Failed, non-200, unconfigured, or error JSON responses are NEVER cached.
+ * Validates that a Quran API response is genuinely successful and unexpired before caching.
+ * Failed, non-200, unconfigured, error, or expired responses are NEVER cached.
  */
 async function isCacheableQuranApiResponse(pathname, response) {
   if (!response || !response.ok || response.status !== 200) return false;
+  if (isExpiredQfResponse(response)) return false;
   const contentType = response.headers.get("content-type") || "";
   if (!contentType.includes("application/json")) return false;
   try {
@@ -67,7 +103,7 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
 
-  // Never intercept Range streaming requests (206 Partial Content) or ephemeral search queries
+  // Never intercept Range streaming requests (206 Partial Content), audio proxy, or search queries
   if (
     request.headers.has("range") ||
     url.pathname.startsWith("/api/audio-proxy") ||
@@ -76,7 +112,9 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // 1. Quran API JSON (/api/surah/* and /api/resources): Network-First, cache ONLY verified 200 content
+  // 1. Quran API JSON (/api/surah/* and /api/resources):
+  // Network-First; cache ONLY verified 200 content with X-QF-Fetched-At < 6 days;
+  // NEVER serve expired entries even offline (delete expired entries immediately).
   if (
     url.pathname.startsWith("/api/surah/") ||
     url.pathname === "/api/resources"
@@ -93,9 +131,18 @@ self.addEventListener("fetch", (event) => {
           }
           return response;
         })
-        .catch(() =>
-          caches.open(API_CACHE).then((cache) => cache.match(request))
-        )
+        .catch(async () => {
+          const cache = await caches.open(API_CACHE);
+          const cached = await cache.match(request);
+          if (cached) {
+            if (isExpiredQfResponse(cached)) {
+              await cache.delete(request);
+              return null;
+            }
+            return cached;
+          }
+          return null;
+        })
         .then(
           (res) =>
             res ||
@@ -115,8 +162,6 @@ self.addEventListener("fetch", (event) => {
   }
 
   // 2. Hashed static assets (/_next/static/*, /icons/*, /manifest.json)
-  // On localhost dev, bypass SW cache for /_next/static/* so dev chunks are never stale.
-  // In production builds, Next.js hashes /_next/static/* filenames so new builds get fresh URLs immediately.
   if (IS_LOCAL_DEV && url.pathname.startsWith("/_next/static/")) {
     return;
   }
@@ -144,7 +189,7 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // 3. HTML navigations: Network-First (always fetches latest build HTML when online, falls back to cache only offline)
+  // 3. HTML navigations: Network-First (always fetches latest build HTML when online)
   if (request.mode === "navigate") {
     event.respondWith(
       fetch(request, { cache: "no-cache" })

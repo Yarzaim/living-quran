@@ -5,10 +5,30 @@ if (typeof window !== "undefined") {
 export type QfEnvironment = "production" | "prelive";
 export type QfFailureStep = "oauth2_token" | "content_api";
 
-const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
+export const MAX_QF_CACHE_AGE_MS = 6 * 24 * 60 * 60 * 1000; // Strictly under 7 days (6 days)
 const TOKEN_REFRESH_BUFFER_MS = 60 * 1000; // Refresh 60s before 3,600s expiry
 const MAX_429_RETRIES = 3;
 const MAX_RESPONSE_CACHE_ENTRIES = 200;
+
+/**
+ * Builds Cache-Control and X-QF-Fetched-At headers anchored to the original
+ * upstream QF fetch time so copying across server, CDN, and Service Worker
+ * never resets age or exceeds MAX_QF_CACHE_AGE_MS (< 7 days).
+ */
+export function buildQfCacheHeaders(
+  fetchedAtMs: number,
+  maxAgeMs: number = MAX_QF_CACHE_AGE_MS
+): Record<string, string> {
+  const cappedAgeMs = Math.min(maxAgeMs, MAX_QF_CACHE_AGE_MS);
+  const remainingSec = Math.max(
+    0,
+    Math.floor((fetchedAtMs + cappedAgeMs - Date.now()) / 1000)
+  );
+  return {
+    "Cache-Control": remainingSec > 0 ? `public, s-maxage=${remainingSec}` : "no-store",
+    "X-QF-Fetched-At": String(Math.floor(fetchedAtMs)),
+  };
+}
 
 interface CachedToken {
   accessToken: string;
@@ -295,7 +315,7 @@ export async function qfFetchJson<T>(
     bypassCache?: boolean;
     baseUrl?: string;
   }
-): Promise<{ data: T; cachedAt: string; fromCache: boolean }> {
+): Promise<{ data: T; cachedAt: string; fetchedAtMs: number; fromCache: boolean }> {
   const { clientId, env, scopes, apiBaseUrl, isConfigured } = getQfConfig();
 
   if (!isConfigured) {
@@ -307,18 +327,20 @@ export async function qfFetchJson<T>(
   const normalizedPath = endpointPath.startsWith("/") ? endpointPath : `/${endpointPath}`;
   const effectiveBaseUrl = options?.baseUrl ?? apiBaseUrl;
   const cacheKey = `${env}:${effectiveBaseUrl}${normalizedPath}`;
-  const ttlMs = options?.ttlMs ?? SEVEN_DAYS_MS;
+  const ttlMs = Math.min(options?.ttlMs ?? MAX_QF_CACHE_AGE_MS, MAX_QF_CACHE_AGE_MS);
 
   if (!options?.bypassCache) {
     const cached = responseCache.get(cacheKey) as CacheEntry<T> | undefined;
     if (cached) {
-      if (Date.now() < cached.expiresAt) {
+      const nowCheck = Date.now();
+      if (nowCheck < cached.expiresAt && nowCheck - cached.cachedAt < MAX_QF_CACHE_AGE_MS) {
         // Refresh insertion order for LRU eviction
         responseCache.delete(cacheKey);
         responseCache.set(cacheKey, cached);
         return {
           data: cached.data,
           cachedAt: new Date(cached.cachedAt).toISOString(),
+          fetchedAtMs: cached.cachedAt,
           fromCache: true,
         };
       }
@@ -408,10 +430,8 @@ export async function qfFetchJson<T>(
     return {
       data,
       cachedAt: new Date(now).toISOString(),
+      fetchedAtMs: now,
       fromCache: false,
     };
   }
 }
-
-export const QF_CACHE_CONTROL_HEADER =
-  "public, s-maxage=604800, stale-while-revalidate=86400";

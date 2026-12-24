@@ -406,7 +406,7 @@ export function ShareCardSheet({
                 >
                   {rangeLabel}
                   {mode === "audio" && audioData?.reciterName
-                    ? ` · ${audioData.reciterName.split(" ").slice(-1)[0]}`
+                    ? ` · ${audioData.reciterName}`
                     : ""}
                 </p>
               </div>

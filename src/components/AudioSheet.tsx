@@ -1,23 +1,15 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
-import { Check, Download, Loader2, Pause, Play, SkipBack, SkipForward, Trash2, X } from "lucide-react";
+import { useState } from "react";
+import { Check, Pause, Play, SkipBack, SkipForward } from "lucide-react";
 import { SheetShell } from "./SheetShell";
-import { ListRow, SectionHeading, SegmentedControl } from "./ui/Primitives";
+import { ListRow, SegmentedControl } from "./ui/Primitives";
 import { useSettings, type PlaybackSpeed, type RepeatMode } from "@/context/SettingsContext";
 import {
   getTranslationVoiceById,
   getVoicesForLang,
   type AudioPlaybackMode,
 } from "@/lib/translation-audio";
-import {
-  deleteSurahAudio,
-  downloadSurahAudio,
-  formatBytes,
-  listOfflineAudioMeta,
-  type OfflineAudioKind,
-  type OfflineAudioMetaRecord,
-} from "@/lib/offline-db";
 import { getUiStrings } from "@/lib/i18n";
 import type { AyahLoopCount, AyahLoopMode, SleepTimerMode } from "@/hooks/useAudioRecitation";
 import type { ResourceOption } from "./SettingsSheet";
@@ -55,7 +47,6 @@ interface AudioSheetProps {
   onPrev: () => void;
   onNext: () => void;
   onSeekWithinAyah: (ratio: number) => void;
-  onOfflineAudioChange?: () => void;
 }
 
 type ExpandedRow =
@@ -111,30 +102,12 @@ export function AudioSheet({
   onPrev,
   onNext,
   onSeekWithinAyah,
-  onOfflineAudioChange,
 }: AudioSheetProps) {
   const { settings, updateSetting } = useSettings();
   const [expanded, setExpanded] = useState<ExpandedRow>(null);
 
-  // Per-Surah offline audio download states
-  const [savedAudioMeta, setSavedAudioMeta] = useState<OfflineAudioMetaRecord[]>([]);
-  const [downloadingKind, setDownloadingKind] = useState<OfflineAudioKind | null>(null);
-  const [downloadPct, setDownloadPct] = useState(0);
-  const downloadAbortRef = useRef<AbortController | null>(null);
-
   const isUrdu = lang === "ur";
   const t = getUiStrings(lang);
-
-  const refreshSavedAudio = useCallback(async () => {
-    const all = await listOfflineAudioMeta();
-    setSavedAudioMeta(all.filter((m) => m.surahId === seerah.id));
-  }, [seerah.id]);
-
-  useEffect(() => {
-    if (isOpen) {
-      void refreshSavedAudio();
-    }
-  }, [isOpen, refreshSavedAudio]);
 
   const surahLabel = isUrdu
     ? seerah.arabicName
@@ -198,56 +171,6 @@ export function AudioSheet({
       const endAyah = Math.min(totalAyahs, activeAyah + 2);
       onConfigureLoop({ mode: "range", from: activeAyah, to: endAyah, targetCount: loopTargetCount });
     }
-  };
-
-  const handleDownloadTrack = async (kind: OfflineAudioKind) => {
-    if (downloadingKind) return;
-    const voiceId =
-      kind === "arabic"
-        ? String(settings.reciterId ?? 6)
-        : kind === "en"
-        ? activeEnVoice.id
-        : activeUrVoice.id;
-
-    const controller = new AbortController();
-    downloadAbortRef.current = controller;
-    setDownloadingKind(kind);
-    setDownloadPct(0);
-
-    await downloadSurahAudio({
-      surahId: seerah.id,
-      kind,
-      voiceId,
-      arabicChapterUrl: arabicAudioUrl,
-      signal: controller.signal,
-      onProgress: setDownloadPct,
-    });
-
-    setDownloadingKind(null);
-    setDownloadPct(0);
-    await refreshSavedAudio();
-    onOfflineAudioChange?.();
-  };
-
-  const handleCancelDownload = () => {
-    downloadAbortRef.current?.abort();
-    setDownloadingKind(null);
-  };
-
-  const handleDeleteTrack = async (key: string) => {
-    await deleteSurahAudio(key);
-    await refreshSavedAudio();
-    onOfflineAudioChange?.();
-  };
-
-  const findSavedTrack = (kind: OfflineAudioKind) => {
-    const voiceId =
-      kind === "arabic"
-        ? String(settings.reciterId ?? 6)
-        : kind === "en"
-        ? activeEnVoice.id
-        : activeUrVoice.id;
-    return savedAudioMeta.find((m) => m.key === `${seerah.id}:${kind}:${voiceId}`);
   };
 
   return (
@@ -682,84 +605,6 @@ export function AudioSheet({
             )}
           </div>
         </div>
-
-        {/* Per-Surah Offline Audio Downloads (Arabic, English, Urdu independently) */}
-        <section dir={isUrdu ? "rtl" : "ltr"} className="space-y-2.5">
-          <SectionHeading dir={isUrdu ? "rtl" : "ltr"}>
-            {t.offlineSurahAudioLabel}
-          </SectionHeading>
-
-          <div className="divide-y divide-[var(--hairline)] border-t border-b border-[var(--hairline)]">
-            {(
-              [
-                { kind: "arabic" as OfflineAudioKind, label: t.audioModeArabic, enabled: Boolean(arabicAudioUrl) },
-                { kind: "en" as OfflineAudioKind, label: activeEnVoice.narrator, enabled: true },
-                { kind: "ur" as OfflineAudioKind, label: activeUrVoice.narrator, enabled: true },
-              ] as const
-            ).map((row) => {
-              const saved = findSavedTrack(row.kind);
-              const isBusy = downloadingKind === row.kind;
-              return (
-                <div
-                  key={row.kind}
-                  dir="ltr"
-                  className="min-h-[48px] flex items-center justify-between gap-2 py-2.5"
-                >
-                  <div className="min-w-0">
-                    <p className="text-[13.5px] font-medium text-[var(--text)] truncate">
-                      {row.label}
-                    </p>
-                    {saved && (
-                      <p className="text-[11.5px] text-[var(--muted)] tabular-nums">
-                        {t.savedOfflineLabel} · {formatBytes(saved.totalBytes)}
-                      </p>
-                    )}
-                  </div>
-
-                  {isBusy ? (
-                    <div className="flex items-center gap-2 shrink-0">
-                      <span className="text-[12px] tabular-nums text-[var(--accent)]">
-                        {downloadPct}%
-                      </span>
-                      <button
-                        type="button"
-                        onClick={handleCancelDownload}
-                        aria-label={t.cancel}
-                        className="flex h-9 w-9 items-center justify-center rounded-full border border-[var(--hairline)] text-[var(--muted)]"
-                      >
-                        <X className="w-4 h-4" />
-                      </button>
-                    </div>
-                  ) : saved ? (
-                    <button
-                      type="button"
-                      onClick={() => void handleDeleteTrack(saved.key)}
-                      aria-label={t.clearLabel}
-                      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[var(--muted)] hover:text-[var(--text)] hover:bg-[var(--surface)]"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      disabled={!row.enabled || Boolean(downloadingKind)}
-                      onClick={() => void handleDownloadTrack(row.kind)}
-                      aria-label={row.label}
-                      className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-[var(--hairline)] bg-[var(--surface)] px-3 text-[12px] font-medium text-[var(--text)] hover:border-[var(--accent-border)] disabled:opacity-40 shrink-0"
-                    >
-                      {downloadingKind === row.kind ? (
-                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                      ) : (
-                        <Download className="w-3.5 h-3.5 text-[var(--accent)]" />
-                      )}
-                      <span>{t.saveLabel}</span>
-                    </button>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        </section>
       </div>
     </SheetShell>
   );

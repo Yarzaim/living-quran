@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import {
+  buildQfCacheHeaders,
   getQfConfig,
   QfApiError,
   QfConfigError,
@@ -160,7 +161,7 @@ export async function GET(request: Request) {
 
     // Official Quran Foundation Search API v1 (/search/v1/search)
     const endpoint = `/search/v1/search?query=${encodeURIComponent(effectiveQ)}&mode=advanced&size=${size}&page=${page}&language=${language}`;
-    const { data } = await qfFetchJson<QfSearchResponse>(endpoint, {
+    const { data, fetchedAtMs } = await qfFetchJson<QfSearchResponse>(endpoint, {
       ttlMs: 5 * 60 * 1000,
       baseUrl: searchBaseUrl,
     });
@@ -239,9 +240,7 @@ export async function GET(request: Request) {
           : {}),
       },
       {
-        headers: {
-          "Cache-Control": "public, s-maxage=300, stale-while-revalidate=60",
-        },
+        headers: buildQfCacheHeaders(fetchedAtMs, 5 * 60 * 1000),
       }
     );
   } catch (err) {
