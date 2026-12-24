@@ -311,12 +311,18 @@ export async function qfFetchJson<T>(
 
   if (!options?.bypassCache) {
     const cached = responseCache.get(cacheKey) as CacheEntry<T> | undefined;
-    if (cached && Date.now() < cached.expiresAt) {
-      return {
-        data: cached.data,
-        cachedAt: new Date(cached.cachedAt).toISOString(),
-        fromCache: true,
-      };
+    if (cached) {
+      if (Date.now() < cached.expiresAt) {
+        // Refresh insertion order for LRU eviction
+        responseCache.delete(cacheKey);
+        responseCache.set(cacheKey, cached);
+        return {
+          data: cached.data,
+          cachedAt: new Date(cached.cachedAt).toISOString(),
+          fromCache: true,
+        };
+      }
+      responseCache.delete(cacheKey);
     }
   }
 

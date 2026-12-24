@@ -1,7 +1,7 @@
 {
-  "name": "Living Quran & Seerah",
+  "name": "Living Quran",
   "short_name": "Living Quran",
-  "description": "A serene, minimalist Quran & Seerah reading companion powered by the official Quran Foundation Content API.",
+  "description": "A calm Quran reading and listening companion with translations, tafsir, word meanings, and private notes.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#0B0D12",

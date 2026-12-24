@@ -63,15 +63,16 @@ export async function GET(request: Request) {
         redirect: "manual",
       });
 
-      if (
-        upstream.status >= 300 &&
-        upstream.status < 400 &&
-        upstream.headers.get("location")
-      ) {
-        const nextRaw = new URL(
-          upstream.headers.get("location")!,
-          currentUrl
-        ).toString();
+      if (upstream.status >= 300 && upstream.status < 400) {
+        const location = upstream.headers.get("location");
+        void upstream.body?.cancel();
+        if (!location || hop === MAX_ALLOWLISTED_REDIRECTS) {
+          return NextResponse.json(
+            { error: "Upstream redirect rejected." },
+            { status: 403 }
+          );
+        }
+        const nextRaw = new URL(location, currentUrl).toString();
         const nextAllowed = isAllowedAudioUrl(nextRaw);
         if (!nextAllowed) {
           return NextResponse.json(
