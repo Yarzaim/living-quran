@@ -43,11 +43,12 @@ export async function GET(request: Request) {
   const cors = buildCorsHeaders(request);
 
   const ip = getClientIp(request);
-  const rl = checkRateLimit({
+  const rl = await checkRateLimit({
     namespace: "sync-delta",
     key: ip,
-    limit: 30,
+    limit: 60,
     windowMs: 60 * 1000,
+    cfBindingName: "SYNC_DELTA_LIMITER",
   });
   if (!rl.allowed) {
     return NextResponse.json(

@@ -6,6 +6,49 @@ const ROOT = process.cwd();
 const API_DIR = path.join(ROOT, "src", "app", "api");
 const BACKUP_DIR = path.join(ROOT, ".capacitor-api-backup");
 
+function validateApiBaseUrl(rawValue) {
+  const raw = (rawValue || "").trim();
+  if (!raw) {
+    console.error(
+      "ERROR: NEXT_PUBLIC_API_BASE_URL is required for Capacitor APK builds (e.g. https://your-app.vercel.app)."
+    );
+    process.exit(1);
+  }
+
+  let parsed;
+  try {
+    parsed = new URL(raw);
+  } catch {
+    console.error(`ERROR: NEXT_PUBLIC_API_BASE_URL is not a valid URL: "${raw}"`);
+    process.exit(1);
+  }
+
+  if (parsed.protocol !== "https:") {
+    console.error(
+      `ERROR: NEXT_PUBLIC_API_BASE_URL must use https:// for Android APK builds (got "${parsed.protocol}").`
+    );
+    process.exit(1);
+  }
+
+  const host = parsed.hostname.toLowerCase();
+  const isLocal =
+    host === "localhost" ||
+    host === "127.0.0.1" ||
+    host === "::1" ||
+    host === "[::1]" ||
+    host === "0.0.0.0" ||
+    host.endsWith(".localhost");
+
+  if (isLocal) {
+    console.error(
+      `ERROR: NEXT_PUBLIC_API_BASE_URL must not point to localhost for Android APK builds (got "${host}").`
+    );
+    process.exit(1);
+  }
+}
+
+validateApiBaseUrl(process.env.NEXT_PUBLIC_API_BASE_URL);
+
 if (fs.existsSync(BACKUP_DIR)) {
   console.error(
     "Found leftover .capacitor-api-backup directory. Restore it to src/app/api before building."

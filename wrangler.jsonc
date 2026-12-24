@@ -1,0 +1,41 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "living-quran",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2025-05-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS"
+  },
+  "observability": {
+    "enabled": true
+  },
+  "vars": {
+    "QF_ENV": "production",
+    "QF_CONTENT_SCOPES": "content.quran.read content.translations.read content.tafsirs.read content.audio.read content.metadata.read content.sync.read search"
+  },
+  // Free Cloudflare Workers native rate-limiting bindings (no paid add-ons)
+  "ratelimits": [
+    {
+      "name": "SYNC_DELTA_LIMITER",
+      "namespace_id": "1001",
+      "simple": {
+        "limit": 60,
+        "period": 60
+      }
+    },
+    {
+      "name": "SYNC_SNAPSHOT_LIMITER",
+      "namespace_id": "1002",
+      "simple": {
+        "limit": 25,
+        "period": 60
+      }
+    }
+  ]
+  // Secrets (QF_CLIENT_ID, QF_CLIENT_SECRET) are NEVER put here.
+  // Enter them via Cloudflare Dashboard or `npx wrangler secret put QF_CLIENT_ID`.
+  // Optional Free Workers KV binding for shared <6-day QF cache across isolates:
+  // "kv_namespaces": [{ "binding": "QF_CACHE_KV", "id": "<your-free-kv-namespace-id>" }]
+}

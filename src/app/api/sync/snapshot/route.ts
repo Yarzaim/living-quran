@@ -1,10 +1,9 @@
 import { NextResponse } from "next/server";
 import { isAllowedSyncResource } from "@/config/sync-resources";
+import { getCfDefaultCache } from "@/lib/cloudflare";
 import { buildCorsHeaders, handleCorsPreflight } from "@/lib/cors";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import { QfApiError, QfConfigError, qfFetchSyncSnapshotStream } from "@/lib/quran-foundation";
-
-export const runtime = "nodejs";
 
 export async function OPTIONS(request: Request) {
   return handleCorsPreflight(request);
@@ -21,11 +20,12 @@ export async function GET(request: Request) {
   const cors = buildCorsHeaders(request);
 
   const ip = getClientIp(request);
-  const rl = checkRateLimit({
+  const rl = await checkRateLimit({
     namespace: "sync-snapshot",
     key: ip,
-    limit: 10,
-    windowMs: 10 * 60 * 1000,
+    limit: 25,
+    windowMs: 60 * 1000,
+    cfBindingName: "SYNC_SNAPSHOT_LIMITER",
   });
   if (!rl.allowed) {
     return NextResponse.json(
@@ -62,10 +62,18 @@ export async function GET(request: Request) {
       );
     }
 
-    const wantsRaw = searchParams.get("encoding") === "raw";
-    const canGzip = !wantsRaw && typeof CompressionStream !== "undefined";
+    // On Cloudflare Workers Free (10ms CPU limit), never software-gzip 37 MB in JS;
+    // stream upstream bytes directly and let Cloudflare's edge compress on the wire
+    // automatically (0 ms Worker CPU). On local Node.js, allow gzip stream if requested.
+    const isCloudflareWorker = getCfDefaultCache() !== null;
+    const encodingParam = searchParams.get("encoding");
+    const wantsJsGzip =
+      encodingParam === "gzip" ||
+      (!isCloudflareWorker &&
+        encodingParam !== "raw" &&
+        typeof CompressionStream !== "undefined");
 
-    if (canGzip) {
+    if (wantsJsGzip && typeof CompressionStream !== "undefined") {
       const responseHeaders = new Headers({
         ...cors,
         "Content-Type": "application/gzip",
@@ -83,8 +91,9 @@ export async function GET(request: Request) {
     const responseHeaders = new Headers({
       ...cors,
       "Content-Type": "application/json; charset=utf-8",
+      "X-Snapshot-Format": "json",
       "Cache-Control": "no-store",
-      Vary: "Origin",
+      Vary: "Origin, Accept-Encoding",
     });
 
     return new NextResponse(upstream.body, {

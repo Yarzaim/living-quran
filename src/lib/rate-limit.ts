@@ -2,6 +2,8 @@ if (typeof window !== "undefined") {
   throw new Error("src/lib/rate-limit.ts must only be imported on the server.");
 }
 
+import { getCfEnv } from "@/lib/cloudflare";
+
 interface Bucket {
   timestamps: number[];
 }
@@ -18,6 +20,8 @@ if (!globalForRl.__lqRateLimitBuckets) {
 }
 
 export function getClientIp(request: Request): string {
+  const cfIp = request.headers.get("cf-connecting-ip")?.trim();
+  if (cfIp) return cfIp;
   const xff = request.headers.get("x-forwarded-for");
   if (xff) {
     const first = xff.split(",")[0]?.trim();
@@ -28,12 +32,33 @@ export function getClientIp(request: Request): string {
   return "unknown";
 }
 
-export function checkRateLimit(options: {
+export async function checkRateLimit(options: {
   namespace: string;
   key: string;
   limit: number;
   windowMs: number;
-}): { allowed: boolean; remaining: number; retryAfterSec: number } {
+  cfBindingName?: "SYNC_DELTA_LIMITER" | "SYNC_SNAPSHOT_LIMITER";
+}): Promise<{ allowed: boolean; remaining: number; retryAfterSec: number }> {
+  // Prefer Cloudflare Workers' free native Rate Limiting binding when available
+  if (options.cfBindingName) {
+    const cfEnv = await getCfEnv();
+    const limiter = cfEnv?.[options.cfBindingName];
+    if (limiter && typeof limiter.limit === "function") {
+      try {
+        const result = await limiter.limit({
+          key: `${options.namespace}:${options.key}`,
+        });
+        return {
+          allowed: result.success,
+          remaining: result.success ? Math.max(0, options.limit - 1) : 0,
+          retryAfterSec: result.success ? 0 : Math.max(1, Math.ceil(options.windowMs / 1000)),
+        };
+      } catch {
+        // Fall through to in-memory limiter if binding errors unexpectedly
+      }
+    }
+  }
+
   const now = Date.now();
   const windowStart = now - options.windowMs;
   const fullKey = `${options.namespace}:${options.key}`;

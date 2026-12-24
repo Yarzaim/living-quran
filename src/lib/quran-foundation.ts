@@ -2,6 +2,8 @@ if (typeof window !== "undefined") {
   throw new Error("src/lib/quran-foundation.ts must only be imported on the server.");
 }
 
+import { getCfDefaultCache, getCfEnv } from "@/lib/cloudflare";
+
 export type QfEnvironment = "production" | "prelive";
 export type QfFailureStep = "oauth2_token" | "content_api";
 
@@ -240,10 +242,10 @@ async function getAccessToken(
     return existing.accessToken;
   }
 
-  // RFC 6749 §2.3.1 client_secret_basic encoding (no duplicate client_id/secret in body)
-  const basicAuth = Buffer.from(
+  // RFC 6749 §2.3.1 client_secret_basic encoding (Web-standard btoa, no Node Buffer)
+  const basicAuth = btoa(
     `${encodeURIComponent(clientId)}:${encodeURIComponent(clientSecret)}`
-  ).toString("base64");
+  );
   const body = new URLSearchParams({
     grant_type: "client_credentials",
     scope: scopes,
@@ -334,12 +336,67 @@ export async function qfFetchJson<T>(
   const cacheKey = `${env}:${effectiveBaseUrl}${normalizedPath}`;
   const ttlMs = Math.min(options?.ttlMs ?? MAX_QF_CACHE_AGE_MS, MAX_QF_CACHE_AGE_MS);
 
+  const cfCacheReq = new Request(
+    `https://qf-cache.internal/${encodeURIComponent(cacheKey)}`,
+    { method: "GET" }
+  );
+
   if (!options?.bypassCache) {
+    const nowCheck = Date.now();
+    // 1. Check Cloudflare KV (if bound) or free Edge Cache API (`caches.default`)
+    const cfEnv = await getCfEnv();
+    if (cfEnv?.QF_CACHE_KV) {
+      try {
+        const kvRaw = (await cfEnv.QF_CACHE_KV.get(cacheKey, "json")) as
+          | CacheEntry<T>
+          | null;
+        if (kvRaw && typeof kvRaw.cachedAt === "number") {
+          if (nowCheck < kvRaw.expiresAt && nowCheck - kvRaw.cachedAt < MAX_QF_CACHE_AGE_MS) {
+            return {
+              data: kvRaw.data,
+              cachedAt: new Date(kvRaw.cachedAt).toISOString(),
+              fetchedAtMs: kvRaw.cachedAt,
+              fromCache: true,
+            };
+          }
+          await cfEnv.QF_CACHE_KV.delete(cacheKey).catch(() => {});
+        }
+      } catch {
+        // Non-fatal: continue to edge cache / origin
+      }
+    } else {
+      const cfCache = getCfDefaultCache();
+      if (cfCache) {
+        try {
+          const hit = await cfCache.match(cfCacheReq);
+          if (hit) {
+            const parsed = (await hit.json()) as CacheEntry<T>;
+            if (
+              parsed &&
+              typeof parsed.cachedAt === "number" &&
+              nowCheck < parsed.expiresAt &&
+              nowCheck - parsed.cachedAt < MAX_QF_CACHE_AGE_MS
+            ) {
+              return {
+                data: parsed.data,
+                cachedAt: new Date(parsed.cachedAt).toISOString(),
+                fetchedAtMs: parsed.cachedAt,
+                fromCache: true,
+              };
+            }
+            // Expired — delete immediately, never serve stale QF content
+            await cfCache.delete(cfCacheReq).catch(() => {});
+          }
+        } catch {
+          // Non-fatal: continue to local fallback / origin
+        }
+      }
+    }
+
+    // 2. Local Node / warm isolate bounded LRU fallback
     const cached = responseCache.get(cacheKey) as CacheEntry<T> | undefined;
     if (cached) {
-      const nowCheck = Date.now();
       if (nowCheck < cached.expiresAt && nowCheck - cached.cachedAt < MAX_QF_CACHE_AGE_MS) {
-        // Refresh insertion order for LRU eviction
         responseCache.delete(cacheKey);
         responseCache.set(cacheKey, cached);
         return {
@@ -412,6 +469,37 @@ export async function qfFetchJson<T>(
     const data = (await res.json()) as T;
     const now = Date.now();
 
+    const entryToStore: CacheEntry<T> = {
+      data,
+      cachedAt: now,
+      expiresAt: now + ttlMs,
+    };
+
+    // Persist to Cloudflare KV (if bound) or free Edge Cache API with strict <6d TTL
+    const ttlSec = Math.max(60, Math.floor(ttlMs / 1000));
+    const cfEnvForWrite = await getCfEnv();
+    if (cfEnvForWrite?.QF_CACHE_KV) {
+      await cfEnvForWrite.QF_CACHE_KV.put(cacheKey, JSON.stringify(entryToStore), {
+        expirationTtl: ttlSec,
+      }).catch(() => {});
+    } else {
+      const cfCache = getCfDefaultCache();
+      if (cfCache) {
+        await cfCache
+          .put(
+            cfCacheReq,
+            new Response(JSON.stringify(entryToStore), {
+              headers: {
+                "Content-Type": "application/json",
+                "Cache-Control": `public, max-age=${ttlSec}`,
+                "X-QF-Fetched-At": String(Math.floor(now)),
+              },
+            })
+          )
+          .catch(() => {});
+      }
+    }
+
     // Purge expired entries and cap cache size to prevent unbounded memory growth (e.g. /api/search)
     if (responseCache.size >= MAX_RESPONSE_CACHE_ENTRIES) {
       for (const [k, entry] of responseCache.entries()) {
@@ -426,11 +514,7 @@ export async function qfFetchJson<T>(
       }
     }
 
-    responseCache.set(cacheKey, {
-      data,
-      cachedAt: now,
-      expiresAt: now + ttlMs,
-    });
+    responseCache.set(cacheKey, entryToStore);
 
     return {
       data,
