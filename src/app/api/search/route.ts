@@ -154,9 +154,9 @@ export async function GET(request: Request) {
         source: "unconfigured",
         restrictedByPrelive: env === "prelive",
         results: [],
-        error: "Quran Foundation API credentials not configured.",
+        error: "Search is temporarily unavailable.",
       },
-      { status: 503 }
+      { status: 503, headers: { ...cors, "Cache-Control": "no-store" } }
     );
   }
 
@@ -265,13 +265,13 @@ export async function GET(request: Request) {
           source: "unconfigured",
           restrictedByPrelive: env === "prelive",
           results: [],
-          error: err.message,
+          error: "Search is temporarily unavailable.",
         },
-        { status: 503 }
+        { status: 503, headers: { ...cors, "Cache-Control": "no-store" } }
       );
     }
     if (err instanceof QfApiError) {
-      const status = err.status >= 400 && err.status < 600 ? err.status : 502;
+      const status = err.status === 404 || err.status === 429 ? err.status : 502;
       return NextResponse.json(
         {
           configured: true,
@@ -283,13 +283,9 @@ export async function GET(request: Request) {
           source: "quran-foundation",
           restrictedByPrelive: env === "prelive",
           results: [],
-          error:
-            env === "prelive" && (err.status === 403 || err.status === 404)
-              ? "Prelive search scope is limited to Surahs 1–2 — full 114-Surah search activates with Production keys."
-              : err.message,
-          diagnostic: err.toSafePayload(),
+          error: "Unable to complete search right now. Please try again.",
         },
-        { status }
+        { status, headers: { ...cors, "Cache-Control": "no-store" } }
       );
     }
     return NextResponse.json(
@@ -303,9 +299,9 @@ export async function GET(request: Request) {
         source: "quran-foundation",
         restrictedByPrelive: env === "prelive",
         results: [],
-        error: "Unexpected error searching Quran Foundation.",
+        error: "Unable to complete search right now. Please try again.",
       },
-      { status: 500 }
+      { status: 500, headers: { ...cors, "Cache-Control": "no-store" } }
     );
   }
 }

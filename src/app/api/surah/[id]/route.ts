@@ -210,12 +210,9 @@ export async function GET(
       {
         configured: false,
         provider: "unconfigured",
-        error: hasPartialCredentials
-          ? "Incomplete Quran Foundation credentials: both QF_CLIENT_ID and QF_CLIENT_SECRET are required."
-          : "Quran Foundation API credentials not configured.",
-        hint: "Set QF_CLIENT_ID, QF_CLIENT_SECRET, and QF_ENV in .env.local.",
+        error: "Content service is temporarily unavailable.",
       },
-      { status: 503 }
+      { status: 503, headers: { ...cors, "Cache-Control": "no-store" } }
     );
   }
 
@@ -585,43 +582,32 @@ export async function GET(
   } catch (err) {
     if (err instanceof QfConfigError) {
       return NextResponse.json(
-        { configured: false, provider: "unconfigured", error: err.message },
-        { status: 503 }
+        {
+          configured: false,
+          provider: "unconfigured",
+          error: "Content service is temporarily unavailable.",
+        },
+        { status: 503, headers: { ...cors, "Cache-Control": "no-store" } }
       );
     }
     if (err instanceof QfApiError) {
-      const httpStatus = err.status >= 400 && err.status < 600 ? err.status : 502;
-      const diagnostic = err.toSafePayload();
-      const isPreliveMissingChapter =
-        env === "prelive" && err.status === 404 && chapterId > 2;
-      const friendlyMessage = isPreliveMissingChapter
-        ? `Surah ${chapterId} isn't available in QF Prelive (chapters 1–2 only). Switch to Production credentials or enable AlQuran Cloud preview.`
-        : err.message;
+      const httpStatus = err.status === 404 || err.status === 429 ? err.status : 502;
       return NextResponse.json(
         {
           configured: true,
           provider: "quran-foundation",
-          error: friendlyMessage,
-          diagnostic: {
-            ...diagnostic,
-            ...(isPreliveMissingChapter
-              ? {
-                  scopeHint:
-                    "QF Prelive only seeds chapters 1–2. Switch to Surah 1 or 2, or configure Production credentials.",
-                }
-              : {}),
-          },
+          error: "Unable to load this surah right now. Please try again.",
         },
-        { status: httpStatus }
+        { status: httpStatus, headers: { ...cors, "Cache-Control": "no-store" } }
       );
     }
     return NextResponse.json(
       {
         configured: true,
         provider: "quran-foundation",
-        error: "Unexpected error fetching Surah data from Quran Foundation.",
+        error: "Unable to load this surah right now. Please try again.",
       },
-      { status: 500 }
+      { status: 500, headers: { ...cors, "Cache-Control": "no-store" } }
     );
   }
 }

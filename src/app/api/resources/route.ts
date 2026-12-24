@@ -55,10 +55,9 @@ export async function GET(request: Request) {
     return NextResponse.json(
       {
         configured: false,
-        error: "Quran Foundation API credentials not configured.",
-        hint: "Set QF_CLIENT_ID, QF_CLIENT_SECRET, and QF_ENV in .env.local (see .env.example).",
+        error: "Content resources are temporarily unavailable.",
       },
-      { status: 503 }
+      { status: 503, headers: { ...cors, "Cache-Control": "no-store" } }
     );
   }
 
@@ -163,22 +162,24 @@ export async function GET(request: Request) {
     );
   } catch (err) {
     if (err instanceof QfConfigError) {
-      return NextResponse.json({ configured: false, error: err.message }, { status: 503 });
+      return NextResponse.json(
+        { configured: false, error: "Content resources are temporarily unavailable." },
+        { status: 503, headers: { ...cors, "Cache-Control": "no-store" } }
+      );
     }
     if (err instanceof QfApiError) {
-      const httpStatus = err.status >= 400 && err.status < 600 ? err.status : 502;
+      const httpStatus = err.status === 429 ? 429 : 502;
       return NextResponse.json(
         {
           configured: true,
-          error: err.message,
-          diagnostic: err.toSafePayload(),
+          error: "Unable to load content resources right now. Please try again.",
         },
-        { status: httpStatus }
+        { status: httpStatus, headers: { ...cors, "Cache-Control": "no-store" } }
       );
     }
     return NextResponse.json(
-      { error: "Unexpected error fetching Quran Foundation resources." },
-      { status: 500 }
+      { error: "Unable to load content resources right now. Please try again." },
+      { status: 500, headers: { ...cors, "Cache-Control": "no-store" } }
     );
   }
 }

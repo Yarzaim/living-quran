@@ -229,9 +229,7 @@ async function getAccessToken(
   const scopes = overrideScopes ?? defaultScopes;
 
   if (!isConfigured) {
-    throw new QfConfigError(
-      "Missing QF_CLIENT_ID or QF_CLIENT_SECRET in server environment (.env.local)."
-    );
+    throw new QfConfigError("Content service is not configured.");
   }
 
   const cacheKey = `${env}:${clientId}:${scopes}`;
@@ -326,9 +324,7 @@ export async function qfFetchJson<T>(
   const { clientId, env, scopes, apiBaseUrl, isConfigured } = getQfConfig();
 
   if (!isConfigured) {
-    throw new QfConfigError(
-      "Missing QF_CLIENT_ID or QF_CLIENT_SECRET in server environment (.env.local)."
-    );
+    throw new QfConfigError("Content service is not configured.");
   }
 
   const normalizedPath = endpointPath.startsWith("/") ? endpointPath : `/${endpointPath}`;
@@ -532,9 +528,7 @@ export async function qfFetchJson<T>(
 export async function qfFetchSyncDelta<T>(queryString: string): Promise<T> {
   const { clientId, env, apiBaseUrl, isConfigured } = getQfConfig();
   if (!isConfigured) {
-    throw new QfConfigError(
-      "Missing QF_CLIENT_ID or QF_CLIENT_SECRET in server environment (.env.local)."
-    );
+    throw new QfConfigError("Content service is not configured.");
   }
 
   let hasRetriedAuth = false;
@@ -599,9 +593,7 @@ export async function qfFetchSyncSnapshotStream(
 ): Promise<Response> {
   const { clientId, env, apiBaseUrl, isConfigured } = getQfConfig();
   if (!isConfigured) {
-    throw new QfConfigError(
-      "Missing QF_CLIENT_ID or QF_CLIENT_SECRET in server environment (.env.local)."
-    );
+    throw new QfConfigError("Content service is not configured.");
   }
 
   let hasRetriedAuth = false;

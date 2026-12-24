@@ -155,9 +155,9 @@ export async function GET(request: Request) {
     }
     if (err instanceof QfApiError) {
       return NextResponse.json(
-        { error: err.message },
+        { error: "Unable to complete content sync request." },
         {
-          status: err.status >= 400 && err.status < 600 ? err.status : 502,
+          status: err.status === 429 ? 429 : 502,
           headers: { ...cors, "Cache-Control": "no-store" },
         }
       );
