@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { WifiOff } from "lucide-react";
 import { useSettings } from "@/context/SettingsContext";
+import { isNativeCapacitor } from "@/lib/api-url";
 import { getUiStrings } from "@/lib/i18n";
 
 const LEGACY_OFFLINE_DB = "living-quran-offline-v1";
@@ -51,7 +52,12 @@ export function PwaManager() {
     if (typeof window === "undefined") return;
     purgeLegacyOfflineStorage();
 
-    if (process.env.NODE_ENV === "production" && "serviceWorker" in navigator) {
+    // Disable Service Worker completely on Android / Capacitor builds
+    if (
+      !isNativeCapacitor() &&
+      process.env.NODE_ENV === "production" &&
+      "serviceWorker" in navigator
+    ) {
       navigator.serviceWorker.register("/sw.js").catch(() => {
         // Ignore registration errors in restricted webviews
       });

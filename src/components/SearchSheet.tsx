@@ -18,6 +18,7 @@ import { useJournal } from "@/context/JournalContext";
 import { QURAN_SURAH_INDEX, QURAN_SURAH_MAP } from "@/data/quran-index";
 import momentsData from "@/data/life-moments.json";
 import namazData from "@/data/namaz-refresher.json";
+import { apiUrl } from "@/lib/api-url";
 import { getUiStrings } from "@/lib/i18n";
 import { resolveSearchQuery, stripArabicDiacritics } from "@/lib/search-aliases";
 import type { ApiVerseItem, LanguageCode } from "@/types/surah";
@@ -35,11 +36,11 @@ async function fetchPreliveCorpus(): Promise<CorpusVerseEntry[]> {
   if (preliveCorpusPromise) return preliveCorpusPromise;
 
   const urls = [
-    { surahId: 1, url: "/api/surah/1?page=1&per_page=10" },
-    { surahId: 2, url: "/api/surah/2?page=1&per_page=50" },
-    { surahId: 2, url: "/api/surah/2?page=2&per_page=50" },
-    { surahId: 2, url: "/api/surah/2?page=3&per_page=50" },
-    { surahId: 2, url: "/api/surah/2?page=4&per_page=50" },
+    { surahId: 1, url: apiUrl("/api/surah/1?page=1&per_page=10") },
+    { surahId: 2, url: apiUrl("/api/surah/2?page=1&per_page=50") },
+    { surahId: 2, url: apiUrl("/api/surah/2?page=2&per_page=50") },
+    { surahId: 2, url: apiUrl("/api/surah/2?page=3&per_page=50") },
+    { surahId: 2, url: apiUrl("/api/surah/2?page=4&per_page=50") },
   ];
 
   preliveCorpusPromise = Promise.all(
@@ -460,7 +461,9 @@ export function SearchSheet({
       try {
         const searchLang = lang === "ur" ? "ur" : "en";
         const res = await fetch(
-          `/api/search?q=${encodeURIComponent(effectiveQuery)}&lang=${searchLang}&page=1&size=12`,
+          apiUrl(
+            `/api/search?q=${encodeURIComponent(effectiveQuery)}&lang=${searchLang}&page=1&size=12`
+          ),
           { signal: controller.signal }
         );
         const json = (await res.json()) as {
@@ -518,7 +521,9 @@ export function SearchSheet({
     try {
       const searchLang = lang === "ur" ? "ur" : "en";
       const res = await fetch(
-        `/api/search?q=${encodeURIComponent(effectiveQuery)}&lang=${searchLang}&page=${nextPage}&size=12`
+        apiUrl(
+          `/api/search?q=${encodeURIComponent(effectiveQuery)}&lang=${searchLang}&page=${nextPage}&size=12`
+        )
       );
       const json = (await res.json()) as {
         results?: QfSearchResult[];

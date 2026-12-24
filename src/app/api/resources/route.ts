@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getActiveTranslationAudioSources } from "@/config/translation-audio-sources";
+import { buildCorsHeaders, handleCorsPreflight } from "@/lib/cors";
 import {
   buildQfCacheHeaders,
   getQfConfig,
@@ -42,7 +43,12 @@ function mapTranslationResource(t: QfTranslationResource) {
   };
 }
 
-export async function GET() {
+export async function OPTIONS(request: Request) {
+  return handleCorsPreflight(request);
+}
+
+export async function GET(request: Request) {
+  const cors = buildCorsHeaders(request);
   const { env, isConfigured } = getQfConfig();
 
   if (!isConfigured) {
@@ -147,9 +153,12 @@ export async function GET() {
         translationAudioSources: getActiveTranslationAudioSources(),
       },
       {
-        headers: buildQfCacheHeaders(
-          Math.min(translationsRes.fetchedAtMs, tafsirsRes.fetchedAtMs, recitersRes.fetchedAtMs)
-        ),
+        headers: {
+          ...cors,
+          ...buildQfCacheHeaders(
+            Math.min(translationsRes.fetchedAtMs, tafsirsRes.fetchedAtMs, recitersRes.fetchedAtMs)
+          ),
+        },
       }
     );
   } catch (err) {

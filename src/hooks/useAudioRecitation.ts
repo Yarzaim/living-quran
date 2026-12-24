@@ -8,6 +8,7 @@ import {
   type AudioPlaybackMode,
   type PublicTranslationAudioSource,
 } from "@/lib/translation-audio";
+import { apiUrl } from "@/lib/api-url";
 import type { AyahTimestamp } from "@/types/surah";
 
 export type SleepTimerMode = "off" | "15m" | "30m" | "45m" | "end_of_surah";
@@ -292,7 +293,7 @@ export function useAudioRecitation({
       const voice = findActiveVoiceById(translationSourcesRef.current, lang, voiceId);
       if (!voice) return "";
       const upstream = buildTranslationAyahAudioUrl(voice, sId, ayahNum);
-      return `/api/audio-proxy?url=${encodeURIComponent(upstream)}`;
+      return apiUrl(`/api/audio-proxy?url=${encodeURIComponent(upstream)}`);
     },
     []
   );

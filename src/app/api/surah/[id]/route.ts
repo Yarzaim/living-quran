@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { buildCorsHeaders, handleCorsPreflight } from "@/lib/cors";
 import {
   buildQfCacheHeaders,
   getQfConfig,
@@ -145,10 +146,15 @@ function parseOptionalInt(...values: (string | undefined)[]): number | null {
   return null;
 }
 
+export async function OPTIONS(request: Request) {
+  return handleCorsPreflight(request);
+}
+
 export async function GET(
   request: Request,
   context: { params: Promise<{ id: string }> }
 ) {
+  const cors = buildCorsHeaders(request);
   const { id: rawId } = await context.params;
   const chapterId = Number.parseInt(rawId, 10);
 
@@ -570,7 +576,10 @@ export async function GET(
         },
       },
       {
-        headers: buildQfCacheHeaders(versesRes.fetchedAtMs),
+        headers: {
+          ...cors,
+          ...buildQfCacheHeaders(versesRes.fetchedAtMs),
+        },
       }
     );
   } catch (err) {

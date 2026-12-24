@@ -26,6 +26,7 @@ import {
   SecondaryButton,
   SectionHeading,
 } from "./ui/Primitives";
+import { apiUrl } from "@/lib/api-url";
 import { getUiStrings } from "@/lib/i18n";
 import type { ApiVerseItem, LocalizedText, SurahApiResponse } from "@/types/surah";
 
@@ -160,7 +161,7 @@ export function HomeView({
     if (settings.enTranslationId) params.set("en_tr_id", String(settings.enTranslationId));
     if (settings.urTranslationId) params.set("ur_tr_id", String(settings.urTranslationId));
 
-    fetch(`/api/surah/${todayMoment.surahId}?${params.toString()}`)
+    fetch(apiUrl(`/api/surah/${todayMoment.surahId}?${params.toString()}`))
       .then((r) => (r.ok ? r.json() : null))
       .then((json: SurahApiResponse | null) => {
         if (cancelled || !json?.verses) return;
@@ -198,7 +199,7 @@ export function HomeView({
     if (settings.enTranslationId) params.set("en_tr_id", String(settings.enTranslationId));
     if (settings.urTranslationId) params.set("ur_tr_id", String(settings.urTranslationId));
 
-    fetch(`/api/surah/${activeMoment.surahId}?${params.toString()}`)
+    fetch(apiUrl(`/api/surah/${activeMoment.surahId}?${params.toString()}`))
       .then((r) => (r.ok ? r.json() : null))
       .then((json: SurahApiResponse | null) => {
         if (cancelled || !json?.verses) return;

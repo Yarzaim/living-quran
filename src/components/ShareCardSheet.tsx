@@ -29,6 +29,7 @@ import {
   getShareAllowedVoiceForLang,
   type PublicTranslationAudioSource,
 } from "@/lib/translation-audio";
+import { apiUrl } from "@/lib/api-url";
 import { getUiStrings } from "@/lib/i18n";
 import type {
   ApiAudioData,
@@ -235,7 +236,7 @@ export function ShareCardSheet({
   }, [slides]);
 
   const proxyAudioUrl = audioData?.audioUrl
-    ? `/api/audio-proxy?url=${encodeURIComponent(audioData.audioUrl)}`
+    ? apiUrl(`/api/audio-proxy?url=${encodeURIComponent(audioData.audioUrl)}`)
     : "";
   const canExportAudio =
     Boolean(proxyAudioUrl) &&
@@ -326,11 +327,12 @@ export function ShareCardSheet({
     try {
       const translationAudioUrls =
         useTranslationAudioInShare && shareAllowedVoice
-          ? slides.map(
-              (s) =>
+          ? slides.map((s) =>
+              apiUrl(
                 `/api/audio-proxy?url=${encodeURIComponent(
                   buildTranslationAyahAudioUrl(shareAllowedVoice, seerah.id, s.number)
                 )}`
+              )
             )
           : undefined;
 

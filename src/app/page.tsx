@@ -6,7 +6,10 @@ import { LivingQuranApp } from "@/components/LivingQuranApp";
 import { getActiveTranslationAudioSources } from "@/config/translation-audio-sources";
 
 export default function HomePage() {
-  const initialTranslationAudioSources = getActiveTranslationAudioSources();
+  // Never bundle the audio source registry into the Android static export (APK).
+  // On Capacitor builds, pass [] so the app always fetches live from the hosted server.
+  const initialTranslationAudioSources =
+    process.env.CAPACITOR_BUILD === "1" ? [] : getActiveTranslationAudioSources();
 
   return (
     <SettingsProvider>

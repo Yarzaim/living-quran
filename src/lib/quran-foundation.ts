@@ -218,8 +218,13 @@ function buildScopeHint(
  * Obtains and caches an OAuth2 Client Credentials access token (3,600s lifespan)
  * from the official Quran Foundation OAuth2 server using granular scopes.
  */
-async function getAccessToken(forceRefresh = false): Promise<string> {
-  const { clientId, clientSecret, env, scopes, authBaseUrl, isConfigured } = getQfConfig();
+async function getAccessToken(
+  forceRefresh = false,
+  overrideScopes?: string
+): Promise<string> {
+  const { clientId, clientSecret, env, scopes: defaultScopes, authBaseUrl, isConfigured } =
+    getQfConfig();
+  const scopes = overrideScopes ?? defaultScopes;
 
   if (!isConfigured) {
     throw new QfConfigError(
@@ -433,5 +438,131 @@ export async function qfFetchJson<T>(
       fetchedAtMs: now,
       fromCache: false,
     };
+  }
+}
+
+/**
+ * Fetches a Quran Foundation Content Sync delta/bootstrap payload using `content.sync.read`.
+ * Never cached on the server (sync tokens and removals must always be fresh).
+ */
+export async function qfFetchSyncDelta<T>(queryString: string): Promise<T> {
+  const { clientId, env, apiBaseUrl, isConfigured } = getQfConfig();
+  if (!isConfigured) {
+    throw new QfConfigError(
+      "Missing QF_CLIENT_ID or QF_CLIENT_SECRET in server environment (.env.local)."
+    );
+  }
+
+  let hasRetriedAuth = false;
+  let rateLimitAttempt = 0;
+
+  while (true) {
+    const token = await getAccessToken(hasRetriedAuth, "content.sync.read");
+    const url = `${apiBaseUrl}/resources/sync?${queryString}`;
+
+    const res = await fetch(url, {
+      method: "GET",
+      headers: {
+        "x-auth-token": token,
+        "x-client-id": clientId,
+        Accept: "application/json",
+      },
+      cache: "no-store",
+    });
+
+    if (res.status === 401 && !hasRetriedAuth) {
+      hasRetriedAuth = true;
+      continue;
+    }
+
+    if (res.status === 429 && rateLimitAttempt < MAX_429_RETRIES) {
+      rateLimitAttempt += 1;
+      const retryAfterHeader = res.headers.get("retry-after");
+      const retryAfterSec = retryAfterHeader ? Number.parseFloat(retryAfterHeader) : Number.NaN;
+      const delayMs = Number.isFinite(retryAfterSec)
+        ? Math.min(10_000, Math.max(250, retryAfterSec * 1000))
+        : 500 * 2 ** (rateLimitAttempt - 1);
+      await sleep(delayMs);
+      continue;
+    }
+
+    if (!res.ok) {
+      const rawBody = await res.text().catch(() => "");
+      const { code } = parseSafeErrorInfo(rawBody);
+      throw new QfApiError(
+        `Quran Foundation Content Sync failed (HTTP ${res.status}${code ? `: ${code}` : ""}).`,
+        {
+          status: res.status,
+          step: "content_api",
+          environment: env,
+          errorCode: code,
+          endpoint: "/resources/sync",
+        }
+      );
+    }
+
+    return (await res.json()) as T;
+  }
+}
+
+/**
+ * Streams a Quran Foundation Content Sync snapshot directly from QF without buffering
+ * multi-megabyte JSON payloads in server memory.
+ */
+export async function qfFetchSyncSnapshotStream(
+  group: string,
+  id: number
+): Promise<Response> {
+  const { clientId, env, apiBaseUrl, isConfigured } = getQfConfig();
+  if (!isConfigured) {
+    throw new QfConfigError(
+      "Missing QF_CLIENT_ID or QF_CLIENT_SECRET in server environment (.env.local)."
+    );
+  }
+
+  let hasRetriedAuth = false;
+  let rateLimitAttempt = 0;
+
+  while (true) {
+    const token = await getAccessToken(hasRetriedAuth, "content.sync.read");
+    const url = `${apiBaseUrl}/resources/snapshots/${encodeURIComponent(group)}/${id}`;
+
+    const res = await fetch(url, {
+      method: "GET",
+      headers: {
+        "x-auth-token": token,
+        "x-client-id": clientId,
+        Accept: "application/json",
+      },
+      cache: "no-store",
+    });
+
+    if (res.status === 401 && !hasRetriedAuth) {
+      hasRetriedAuth = true;
+      continue;
+    }
+
+    if (res.status === 429 && rateLimitAttempt < MAX_429_RETRIES) {
+      rateLimitAttempt += 1;
+      await sleep(500 * 2 ** (rateLimitAttempt - 1));
+      continue;
+    }
+
+    if (!res.ok) {
+      const rawBody = await res.text().catch(() => "");
+      const { code } = parseSafeErrorInfo(rawBody);
+      throw new QfApiError(
+        `Quran Foundation snapshot fetch failed (HTTP ${res.status}${code ? `: ${code}` : ""}).`,
+        {
+          status: res.status,
+          step: "content_api",
+          environment: env,
+          errorCode: code,
+          endpoint: `/resources/snapshots/${group}/${id}`,
+        }
+      );
+    }
+
+    return res;
   }
 }

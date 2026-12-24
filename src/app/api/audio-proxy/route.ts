@@ -3,6 +3,11 @@ import {
   isTranslationAudioHost,
   matchActiveTranslationAudioUrl,
 } from "@/config/translation-audio-sources";
+import { buildCorsHeaders, handleCorsPreflight } from "@/lib/cors";
+
+export async function OPTIONS(request: Request) {
+  return handleCorsPreflight(request);
+}
 
 const QF_AUDIO_HOSTS = new Set<string>(["download.quranicaudio.com"]);
 const MAX_ALLOWLISTED_REDIRECTS = 2;
@@ -119,7 +124,7 @@ export async function GET(request: Request) {
       );
     }
 
-    const responseHeaders = new Headers();
+    const responseHeaders = new Headers(buildCorsHeaders(request));
     responseHeaders.set("Content-Type", upstream.headers.get("content-type") ?? "audio/mpeg");
     responseHeaders.set("Accept-Ranges", upstream.headers.get("accept-ranges") ?? "bytes");
     // Translation audio must never be stored in CDN/browser caches

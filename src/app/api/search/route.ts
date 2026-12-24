@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { buildCorsHeaders, handleCorsPreflight } from "@/lib/cors";
 import {
   buildQfCacheHeaders,
   getQfConfig,
@@ -87,7 +88,12 @@ function extractHighlightTokens(rawHtml: string): string[] {
   return Array.from(new Set(tokens)).slice(0, 8);
 }
 
+export async function OPTIONS(request: Request) {
+  return handleCorsPreflight(request);
+}
+
 export async function GET(request: Request) {
+  const cors = buildCorsHeaders(request);
   const url = new URL(request.url);
   const rawQ = (url.searchParams.get("q") ?? "").trim();
   const rawLang = (url.searchParams.get("lang") ?? "en").toLowerCase();
@@ -240,7 +246,10 @@ export async function GET(request: Request) {
           : {}),
       },
       {
-        headers: buildQfCacheHeaders(fetchedAtMs, 5 * 60 * 1000),
+        headers: {
+          ...cors,
+          ...buildQfCacheHeaders(fetchedAtMs, 5 * 60 * 1000),
+        },
       }
     );
   } catch (err) {

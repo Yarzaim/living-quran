@@ -13,6 +13,7 @@ import { useBookmarks } from "@/context/BookmarksContext";
 import { useJournal } from "@/context/JournalContext";
 import { useProgress } from "@/context/ProgressContext";
 import { useAudioRecitation } from "@/hooks/useAudioRecitation";
+import { apiUrl } from "@/lib/api-url";
 import { getUiStrings } from "@/lib/i18n";
 import type { PublicTranslationAudioSource } from "@/lib/translation-audio";
 import type {
@@ -202,10 +203,27 @@ export function LivingQuranApp({
     }
   }, [activeSurahId, hydrated]);
 
+  // Fetch live server-served translation audio source registry (no-store, never bundled in APK)
+  useEffect(() => {
+    let cancelled = false;
+    fetch(apiUrl("/api/translation-audio-sources"), { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json: { sources?: PublicTranslationAudioSource[] } | null) => {
+        if (cancelled || !json || !Array.isArray(json.sources)) return;
+        setTranslationAudioSources(json.sources);
+      })
+      .catch(() => {
+        // Keep current list if offline
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   // Load live Quran Foundation resource catalog once for Settings & Share Audio Clips
   useEffect(() => {
     let cancelled = false;
-    fetch("/api/resources")
+    fetch(apiUrl("/api/resources"))
       .then((r) => (r.ok ? r.json() : null))
       .then(
         (
@@ -288,9 +306,12 @@ export function LivingQuranApp({
 
     async function loadSurahPage1() {
       try {
-        const res = await fetch(`/api/surah/${activeSurahId}?${buildSurahQuery(1)}`, {
-          cache: "no-store",
-        });
+        const res = await fetch(
+          apiUrl(`/api/surah/${activeSurahId}?${buildSurahQuery(1)}`),
+          {
+            cache: "no-store",
+          }
+        );
         const json = (await res.json()) as SurahApiResponse;
         if (cancelled) return;
 
@@ -329,7 +350,7 @@ export function LivingQuranApp({
       setIsLoadingMore(true);
       try {
         for (let page = startPage; page <= targetPage; page++) {
-          const res = await fetch(`/api/surah/${surahId}?${buildSurahQuery(page)}`, {
+          const res = await fetch(apiUrl(`/api/surah/${surahId}?${buildSurahQuery(page)}`), {
             cache: "no-store",
           });
           const json = (await res.json()) as SurahApiResponse;
