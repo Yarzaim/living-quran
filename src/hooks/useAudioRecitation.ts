@@ -94,6 +94,7 @@ export function useAudioRecitation({
   const activeObjectUrlRef = useRef<string | null>(null);
   const loadedSourceKeyRef = useRef<string>("");
   const pendingSeekSecRef = useRef<number | null>(null);
+  const boundaryTimerRef = useRef<number | null>(null);
   const generationRef = useRef<number>(0);
 
   const [isPlaying, setIsPlaying] = useState(false);
@@ -186,12 +187,6 @@ export function useAudioRecitation({
   useEffect(() => {
     loopCurrentPassRef.current = loopCurrentPass;
   }, [loopCurrentPass]);
-  useEffect(() => {
-    playbackSpeedRef.current = playbackSpeed;
-    if (audioRef.current) {
-      audioRef.current.playbackRate = playbackSpeed;
-    }
-  }, [playbackSpeed]);
 
   const isSimulated =
     (audioMode === "arabic" || audioMode === "arabic-en" || audioMode === "arabic-ur") &&
@@ -210,12 +205,79 @@ export function useAudioRecitation({
     return audioRef.current;
   }, []);
 
+  const clearBoundaryTimer = useCallback(() => {
+    if (boundaryTimerRef.current !== null) {
+      window.clearTimeout(boundaryTimerRef.current);
+      boundaryTimerRef.current = null;
+    }
+  }, []);
+
+  const scheduleArabicBoundaryGuard = useCallback(
+    (ayahNumber: number, gen: number, onBoundaryHit: () => void) => {
+      clearBoundaryTimer();
+      const el = audioRef.current;
+      if (!el || activeStepRef.current !== "arabic") return;
+      const mode = audioModeRef.current;
+      const needsStrictCut =
+        mode === "arabic-en" ||
+        mode === "arabic-ur" ||
+        loopModeRef.current !== "off" ||
+        repeatModeRef.current === "ayah" ||
+        !autoAdvanceRef.current;
+      if (!needsStrictCut) return;
+
+      const ts = getTimestampForAyah(ayahNumber);
+      if (!ts || ts.timestampTo <= ts.timestampFrom) return;
+
+      const currentMs =
+        pendingSeekSecRef.current !== null
+          ? pendingSeekSecRef.current * 1000
+          : el.currentTime * 1000;
+      const remainingMs = ts.timestampTo - 35 - currentMs;
+      const speed = Math.max(0.5, playbackSpeedRef.current || 1);
+      const delayMs = Math.max(15, Math.round(remainingMs / speed));
+
+      boundaryTimerRef.current = window.setTimeout(() => {
+        boundaryTimerRef.current = null;
+        if (generationRef.current !== gen) return;
+        if (!audioRef.current || audioRef.current.paused) return;
+        if (activeStepRef.current !== "arabic" || activeAyahRef.current !== ayahNumber) return;
+        onBoundaryHit();
+      }, delayMs);
+    },
+    [clearBoundaryTimer, getTimestampForAyah]
+  );
+
   const revokeActiveObjectUrl = useCallback(() => {
     if (activeObjectUrlRef.current) {
       URL.revokeObjectURL(activeObjectUrlRef.current);
       activeObjectUrlRef.current = null;
     }
   }, []);
+
+  useEffect(() => {
+    playbackSpeedRef.current = playbackSpeed;
+    if (audioRef.current) {
+      audioRef.current.playbackRate = playbackSpeed;
+      if (!audioRef.current.paused && activeStepRef.current === "arabic") {
+        const gen = generationRef.current;
+        const curAyah = activeAyahRef.current;
+        scheduleArabicBoundaryGuard(curAyah, gen, () => {
+          const el = audioRef.current;
+          if (!el) return;
+          if (audioModeRef.current === "arabic-en" || audioModeRef.current === "arabic-ur") {
+            el.pause();
+            const nextStep: ActiveAudioStep =
+              audioModeRef.current === "arabic-en" ? "en" : "ur";
+            const nextGen = ++generationRef.current;
+            void playStepRef.current?.(curAyah, nextStep, nextGen);
+          } else {
+            completeAyahCycleRef.current?.(curAyah);
+          }
+        });
+      }
+    }
+  }, [playbackSpeed, scheduleArabicBoundaryGuard]);
 
   const getTranslationUrlForAyah = useCallback(
     (lang: "en" | "ur", sId: number, ayahNum: number): string => {
@@ -254,12 +316,16 @@ export function useAudioRecitation({
     [getTranslationUrlForAyah]
   );
 
+  const playStepRef = useRef<((ayahNumber: number, step: ActiveAudioStep, gen: number) => Promise<void>) | null>(null);
+  const completeAyahCycleRef = useRef<((completedAyah: number) => void) | null>(null);
+
   /**
    * Loads & plays a specific (ayahNumber, step) on the single reused <audio> element,
    * checking Cache Storage first and guarding against stale async completions via generationRef.
    */
   const playStep = useCallback(
     async (ayahNumber: number, step: ActiveAudioStep, gen: number) => {
+      clearBoundaryTimer();
       const el = ensureAudioElement();
       activeStepRef.current = step;
       setActiveStep(step);
@@ -317,6 +383,20 @@ export function useAudioRecitation({
         await el.play();
         if (generationRef.current === gen) {
           setIsPlaying(true);
+          if (step === "arabic") {
+            scheduleArabicBoundaryGuard(ayahNumber, gen, () => {
+              if (!audioRef.current) return;
+              if (audioModeRef.current === "arabic-en" || audioModeRef.current === "arabic-ur") {
+                audioRef.current.pause();
+                const nextStep: ActiveAudioStep =
+                  audioModeRef.current === "arabic-en" ? "en" : "ur";
+                const nextGen = ++generationRef.current;
+                void playStepRef.current?.(ayahNumber, nextStep, nextGen);
+              } else {
+                completeAyahCycleRef.current?.(ayahNumber);
+              }
+            });
+          }
         }
       } catch {
         if (generationRef.current === gen) {
@@ -324,8 +404,20 @@ export function useAudioRecitation({
         }
       }
     },
-    [ensureAudioElement, getTimestampForAyah, getTranslationUrlForAyah, preloadNextClip, revokeActiveObjectUrl]
+    [
+      clearBoundaryTimer,
+      ensureAudioElement,
+      getTimestampForAyah,
+      getTranslationUrlForAyah,
+      preloadNextClip,
+      revokeActiveObjectUrl,
+      scheduleArabicBoundaryGuard,
+    ]
   );
+
+  useEffect(() => {
+    playStepRef.current = playStep;
+  }, [playStep]);
 
   const initialStepForMode = useCallback((mode: AudioPlaybackMode): ActiveAudioStep => {
     if (mode === "en") return "en";
@@ -434,9 +526,14 @@ export function useAudioRecitation({
     [initialStepForMode, playStep]
   );
 
+  useEffect(() => {
+    completeAyahCycleRef.current = completeAyahCycle;
+  }, [completeAyahCycle]);
+
   // Reset session when Surah changes
   useEffect(() => {
     generationRef.current += 1;
+    clearBoundaryTimer();
     if (audioRef.current) {
       audioRef.current.pause();
       audioRef.current.volume = 1;
@@ -568,8 +665,9 @@ export function useAudioRecitation({
           setAyahElapsedMs(elapsed);
           setAyahDurationMs(span);
 
-          // Accurate ayah boundary slice (50ms buffer prevents bleed into next Arabic verse)
-          if (currentMs >= ts.timestampTo - 50) {
+          // Accurate ayah boundary slice (fallback if timer hasn't fired yet)
+          if (currentMs >= ts.timestampTo - 35) {
+            clearBoundaryTimer();
             if (mode === "arabic-en" || mode === "arabic-ur") {
               el.pause();
               const nextStep: ActiveAudioStep = mode === "arabic-en" ? "en" : "ur";
@@ -637,10 +735,11 @@ export function useAudioRecitation({
   useEffect(() => {
     return () => {
       generationRef.current += 1;
+      clearBoundaryTimer();
       audioRef.current?.pause();
       revokeActiveObjectUrl();
     };
-  }, [revokeActiveObjectUrl]);
+  }, [clearBoundaryTimer, revokeActiveObjectUrl]);
 
   const playFromAyah = useCallback(
     (ayahNumber: number) => {
@@ -656,12 +755,14 @@ export function useAudioRecitation({
 
   const pause = useCallback(() => {
     generationRef.current += 1;
+    clearBoundaryTimer();
     audioRef.current?.pause();
     setIsPlaying(false);
-  }, []);
+  }, [clearBoundaryTimer]);
 
   const dismiss = useCallback(() => {
     generationRef.current += 1;
+    clearBoundaryTimer();
     if (audioRef.current) {
       audioRef.current.pause();
       audioRef.current.volume = 1;
@@ -693,7 +794,24 @@ export function useAudioRecitation({
         void audioRef.current
           .play()
           .then(() => {
-            if (generationRef.current === gen) setIsPlaying(true);
+            if (generationRef.current === gen) {
+              setIsPlaying(true);
+              if (activeStepRef.current === "arabic") {
+                const curAyah = activeAyahRef.current;
+                scheduleArabicBoundaryGuard(curAyah, gen, () => {
+                  if (!audioRef.current) return;
+                  if (audioModeRef.current === "arabic-en" || audioModeRef.current === "arabic-ur") {
+                    audioRef.current.pause();
+                    const nextStep: ActiveAudioStep =
+                      audioModeRef.current === "arabic-en" ? "en" : "ur";
+                    const nextGen = ++generationRef.current;
+                    void playStepRef.current?.(curAyah, nextStep, nextGen);
+                  } else {
+                    completeAyahCycleRef.current?.(curAyah);
+                  }
+                });
+              }
+            }
           })
           .catch(() => {
             if (generationRef.current === gen) setIsPlaying(false);
@@ -702,7 +820,7 @@ export function useAudioRecitation({
       }
       playFromAyah(fallbackStartAyah ?? activeAyahRef.current ?? 1);
     },
-    [isPlaying, isSessionActive, pause, playFromAyah]
+    [isPlaying, isSessionActive, pause, playFromAyah, scheduleArabicBoundaryGuard]
   );
 
   const prevAyah = useCallback(() => {
@@ -727,6 +845,22 @@ export function useAudioRecitation({
           const targetSec = (ts.timestampFrom + (ts.timestampTo - ts.timestampFrom) * clamped) / 1000;
           el.currentTime = targetSec;
           setProgress(clamped);
+          if (!el.paused) {
+            const gen = generationRef.current;
+            const curAyah = activeAyahRef.current;
+            scheduleArabicBoundaryGuard(curAyah, gen, () => {
+              if (!audioRef.current) return;
+              if (audioModeRef.current === "arabic-en" || audioModeRef.current === "arabic-ur") {
+                audioRef.current.pause();
+                const nextStep: ActiveAudioStep =
+                  audioModeRef.current === "arabic-en" ? "en" : "ur";
+                const nextGen = ++generationRef.current;
+                void playStepRef.current?.(curAyah, nextStep, nextGen);
+              } else {
+                completeAyahCycleRef.current?.(curAyah);
+              }
+            });
+          }
           return;
         }
       }
