@@ -1,20 +1,33 @@
 import { NextResponse } from "next/server";
-import { ALLOWED_TRANSLATION_AUDIO_HOSTS } from "@/lib/translation-audio";
+import {
+  isTranslationAudioHost,
+  matchActiveTranslationAudioUrl,
+} from "@/config/translation-audio-sources";
 
-const ALLOWED_AUDIO_HOSTS = new Set<string>([
-  "download.quranicaudio.com",
-  ...ALLOWED_TRANSLATION_AUDIO_HOSTS,
-]);
-
+const QF_AUDIO_HOSTS = new Set<string>(["download.quranicaudio.com"]);
 const MAX_ALLOWLISTED_REDIRECTS = 2;
 
-function isAllowedAudioUrl(raw: string): URL | null {
+type AllowedTarget =
+  | { url: URL; kind: "qf-arabic" }
+  | { url: URL; kind: "translation-audio" };
+
+function classifyAllowedAudioUrl(raw: string): AllowedTarget | null {
   try {
     const parsed = new URL(raw);
     if (parsed.protocol !== "https:") return null;
 
-    if (ALLOWED_AUDIO_HOSTS.has(parsed.hostname)) {
-      return parsed;
+    if (QF_AUDIO_HOSTS.has(parsed.hostname)) {
+      return { url: parsed, kind: "qf-arabic" };
+    }
+
+    // Check active (enabled & not declined) translation audio registry with exact subfolder match
+    if (matchActiveTranslationAudioUrl(parsed)) {
+      return { url: parsed, kind: "translation-audio" };
+    }
+
+    // Explicitly reject disabled/declined/unknown paths on translation audio hosts
+    if (isTranslationAudioHost(parsed.hostname)) {
+      return null;
     }
 
     // Allow AlQuran Cloud CDN strictly when explicit dev fallback mode is enabled
@@ -22,7 +35,7 @@ function isAllowedAudioUrl(raw: string): URL | null {
       process.env.DATA_FALLBACK_MODE?.trim().toLowerCase() === "alquran_cloud" &&
       parsed.hostname === "cdn.islamic.network"
     ) {
-      return parsed;
+      return { url: parsed, kind: "qf-arabic" };
     }
 
     return null;
@@ -35,10 +48,10 @@ export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const rawTarget = searchParams.get("url")?.trim() ?? "";
 
-  let currentUrl = isAllowedAudioUrl(rawTarget);
-  if (!currentUrl) {
+  let currentTarget = classifyAllowedAudioUrl(rawTarget);
+  if (!currentTarget) {
     return NextResponse.json(
-      { error: "Audio URL hostname is not on the verified allowlist." },
+      { error: "Audio URL is not from an enabled, verified source." },
       { status: 403 }
     );
   }
@@ -56,7 +69,7 @@ export async function GET(request: Request) {
     let upstream: Response | null = null;
 
     for (let hop = 0; hop <= MAX_ALLOWLISTED_REDIRECTS; hop += 1) {
-      upstream = await fetch(currentUrl.toString(), {
+      upstream = await fetch(currentTarget.url.toString(), {
         method: "GET",
         headers: upstreamHeaders,
         cache: "no-store",
@@ -72,15 +85,15 @@ export async function GET(request: Request) {
             { status: 403 }
           );
         }
-        const nextRaw = new URL(location, currentUrl).toString();
-        const nextAllowed = isAllowedAudioUrl(nextRaw);
+        const nextRaw = new URL(location, currentTarget.url).toString();
+        const nextAllowed = classifyAllowedAudioUrl(nextRaw);
         if (!nextAllowed) {
           return NextResponse.json(
             { error: "Upstream redirect target is not on the verified allowlist." },
             { status: 403 }
           );
         }
-        currentUrl = nextAllowed;
+        currentTarget = nextAllowed;
         continue;
       }
 
@@ -109,7 +122,11 @@ export async function GET(request: Request) {
     const responseHeaders = new Headers();
     responseHeaders.set("Content-Type", upstream.headers.get("content-type") ?? "audio/mpeg");
     responseHeaders.set("Accept-Ranges", upstream.headers.get("accept-ranges") ?? "bytes");
-    responseHeaders.set("Cache-Control", "public, max-age=86400");
+    // Translation audio must never be stored in CDN/browser caches
+    responseHeaders.set(
+      "Cache-Control",
+      currentTarget.kind === "translation-audio" ? "no-store" : "public, max-age=86400"
+    );
 
     const contentLength = upstream.headers.get("content-length");
     if (contentLength) responseHeaders.set("Content-Length", contentLength);

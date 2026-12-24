@@ -13,6 +13,9 @@ export type { ClipAyahSlide, ShareContentLayout };
 
 export interface ExportAudioClipOptions {
   proxyAudioUrl: string;
+  /** Optional per-slide proxied translation audio URLs (Arabic plays first, then unaltered translation audio). */
+  translationAudioUrls?: string[];
+  translationAudioCredit?: string | null;
   slides: ClipAyahSlide[];
   contentLayout: ShareContentLayout;
   isUrduTranslation: boolean;
@@ -56,12 +59,34 @@ export function pickSupportedVideoMime(): { mime: string; ext: "mp4" | "webm" } 
   return null;
 }
 
+async function waitForAudioReady(audio: HTMLAudioElement, errMsg: string): Promise<void> {
+  await new Promise<void>((resolve, reject) => {
+    const onReady = () => {
+      cleanup();
+      resolve();
+    };
+    const onErr = () => {
+      cleanup();
+      reject(new Error(errMsg));
+    };
+    const cleanup = () => {
+      audio.removeEventListener("canplaythrough", onReady);
+      audio.removeEventListener("canplay", onReady);
+      audio.removeEventListener("error", onErr);
+    };
+    audio.addEventListener("canplaythrough", onReady, { once: true });
+    audio.addEventListener("canplay", onReady, { once: true });
+    audio.addEventListener("error", onErr, { once: true });
+    audio.load();
+  });
+}
+
 /**
  * Full-bleed 1080×1350 Audio Clip exporter using the shared share-card-renderer.
  * - Matches Image export design & fonts
  * - No "~Ns" duration label inside the video frames
- * - Full surah title (never truncated), single-line footer credits
- * - Refuses to export if the ayah is too long to stay readable
+ * - When translationAudioUrls are provided (allowInShare: true), plays unaltered Arabic first,
+ *   then unaltered translation audio, crediting reciter, reader, translator, everyayah.com, and Quran Foundation.
  */
 export async function exportSyncedAudioClip(
   options: ExportAudioClipOptions
@@ -103,36 +128,36 @@ export async function exportSyncedAudioClip(
       : MAX_MULTI_AYAH_DURATION_MS;
   const startMs = options.slides[0].timestampFromMs;
   const rawEndMs = options.slides[options.slides.length - 1].timestampToMs;
-  const clipDurationMs = Math.min(maxDurationCap, Math.max(1500, rawEndMs - startMs));
-  const endMs = startMs + clipDurationMs;
-  const durationSeconds = Math.round(clipDurationMs / 1000);
+  const arabicClipMs = Math.min(maxDurationCap, Math.max(1500, rawEndMs - startMs));
+  const arabicEndMs = startMs + arabicClipMs;
 
-  const audio = new Audio();
-  audio.crossOrigin = "anonymous";
-  audio.preload = "auto";
-  audio.src = options.proxyAudioUrl;
+  // Load Arabic audio element (unaltered 1.0x stream)
+  const arabicAudio = new Audio();
+  arabicAudio.crossOrigin = "anonymous";
+  arabicAudio.preload = "auto";
+  arabicAudio.playbackRate = 1;
+  arabicAudio.src = options.proxyAudioUrl;
+  await waitForAudioReady(arabicAudio, "Failed to load Quran audio stream for clip export.");
+  arabicAudio.currentTime = startMs / 1000;
 
-  await new Promise<void>((resolve, reject) => {
-    const onReady = () => {
-      cleanupListeners();
-      resolve();
-    };
-    const onErr = () => {
-      cleanupListeners();
-      reject(new Error("Failed to load Quran audio stream for clip export."));
-    };
-    const cleanupListeners = () => {
-      audio.removeEventListener("canplaythrough", onReady);
-      audio.removeEventListener("canplay", onReady);
-      audio.removeEventListener("error", onErr);
-    };
-    audio.addEventListener("canplaythrough", onReady, { once: true });
-    audio.addEventListener("canplay", onReady, { once: true });
-    audio.addEventListener("error", onErr, { once: true });
-    audio.load();
-  });
+  // Optionally load translation audio elements (unaltered 1.0x streams) when allowInShare is enabled
+  const trUrls = (options.translationAudioUrls ?? []).filter(Boolean);
+  const trAudios: HTMLAudioElement[] = [];
+  let totalTrMs = 0;
+  for (const url of trUrls) {
+    const el = new Audio();
+    el.crossOrigin = "anonymous";
+    el.preload = "auto";
+    el.playbackRate = 1;
+    el.src = url;
+    await waitForAudioReady(el, "Failed to load translation audio stream for clip export.");
+    const durMs = Number.isFinite(el.duration) && el.duration > 0 ? el.duration * 1000 : 3500;
+    totalTrMs += durMs;
+    trAudios.push(el);
+  }
 
-  audio.currentTime = startMs / 1000;
+  const totalClipMs = arabicClipMs + totalTrMs;
+  const durationSeconds = Math.round(totalClipMs / 1000);
 
   const AudioCtx =
     window.AudioContext ||
@@ -142,13 +167,17 @@ export async function exportSyncedAudioClip(
     await audioCtx.resume();
   }
 
-  const sourceNode = audioCtx.createMediaElementSource(audio);
   const analyser = audioCtx.createAnalyser();
   analyser.fftSize = 64;
   const freqData = new Uint8Array(analyser.frequencyBinCount);
   const destNode = audioCtx.createMediaStreamDestination();
 
-  sourceNode.connect(analyser);
+  const arabicSource = audioCtx.createMediaElementSource(arabicAudio);
+  arabicSource.connect(analyser);
+  for (const trEl of trAudios) {
+    const trSrc = audioCtx.createMediaElementSource(trEl);
+    trSrc.connect(analyser);
+  }
   analyser.connect(destNode);
 
   const videoStream = canvas.captureStream(30);
@@ -166,19 +195,26 @@ export async function exportSyncedAudioClip(
 
   let rafId = 0;
   let stopped = false;
+  let phase: "arabic" | "translation" = "arabic";
+  let trIndex = 0;
+  let trElapsedPriorMs = 0;
 
   const cleanup = () => {
     stopped = true;
     if (rafId) cancelAnimationFrame(rafId);
-    audio.pause();
-    audio.src = "";
+    arabicAudio.pause();
+    arabicAudio.src = "";
+    for (const trEl of trAudios) {
+      trEl.pause();
+      trEl.src = "";
+    }
     for (const track of combinedStream.getTracks()) {
       track.stop();
     }
     void audioCtx.close().catch(() => {});
   };
 
-  const drawFrame = (nowMs: number, elapsedRatio: number) => {
+  const drawFrame = (activeAyahNumber: number | undefined, elapsedRatio: number) => {
     analyser.getByteFrequencyData(freqData);
     const eqLevels: [number, number, number] = [0, 1, 2].map((i) => {
       const binVal = freqData[i * 3 + 2] ?? 0;
@@ -186,10 +222,6 @@ export async function exportSyncedAudioClip(
         ? binVal / 255
         : 0.35 + 0.35 * Math.abs(Math.sin(elapsedRatio * 20 + i * 1.1));
     }) as [number, number, number];
-
-    const activeSlide =
-      options.slides.find((s) => nowMs >= s.timestampFromMs && nowMs < s.timestampToMs) ??
-      options.slides[options.slides.length - 1];
 
     renderShareCardFrame(
       ctx,
@@ -203,10 +235,11 @@ export async function exportSyncedAudioClip(
         surahTitle: options.surahTitle,
         rangeLabel: options.rangeLabel,
         translatorCredit: options.translatorCredit,
+        translationAudioCredit: trAudios.length > 0 ? options.translationAudioCredit : null,
         reciterName: options.reciterName,
         hasLiveQfData: options.hasLiveQfData,
         isVideoFrame: true,
-        activeAyahNumber: activeSlide?.number,
+        activeAyahNumber,
         elapsedRatio,
         eqLevels,
       },
@@ -253,22 +286,69 @@ export async function exportSyncedAudioClip(
 
     recorder.start(250);
 
-    const tick = () => {
+    const startNextTranslation = () => {
       if (stopped) return;
-      const nowMs = audio.currentTime * 1000;
-      const ratio = Math.max(0, Math.min(1, (nowMs - startMs) / clipDurationMs));
-      drawFrame(nowMs, ratio);
-      options.onProgress?.(Math.round(ratio * 100));
-
-      if (nowMs >= endMs || audio.ended) {
+      if (trIndex >= trAudios.length) {
         options.onProgress?.(100);
         if (recorder.state !== "inactive") recorder.stop();
         return;
       }
+      const trEl = trAudios[trIndex];
+      trEl.currentTime = 0;
+      trEl.onended = () => {
+        if (stopped) return;
+        const durMs =
+          Number.isFinite(trEl.duration) && trEl.duration > 0 ? trEl.duration * 1000 : 3500;
+        trElapsedPriorMs += durMs;
+        trIndex += 1;
+        startNextTranslation();
+      };
+      void trEl.play().catch((err) => {
+        if (recorder.state !== "inactive") recorder.stop();
+        cleanup();
+        reject(err instanceof Error ? err : new Error("Could not play translation audio."));
+      });
+    };
+
+    const tick = () => {
+      if (stopped) return;
+
+      if (phase === "arabic") {
+        const nowMs = arabicAudio.currentTime * 1000;
+        const arabicElapsed = Math.max(0, Math.min(arabicClipMs, nowMs - startMs));
+        const ratio = Math.max(0, Math.min(1, arabicElapsed / totalClipMs));
+        const activeSlide =
+          options.slides.find((s) => nowMs >= s.timestampFromMs && nowMs < s.timestampToMs) ??
+          options.slides[options.slides.length - 1];
+
+        drawFrame(activeSlide?.number, ratio);
+        options.onProgress?.(Math.round(ratio * 100));
+
+        if (nowMs >= arabicEndMs || arabicAudio.ended) {
+          arabicAudio.pause();
+          if (trAudios.length > 0) {
+            phase = "translation";
+            startNextTranslation();
+          } else {
+            options.onProgress?.(100);
+            if (recorder.state !== "inactive") recorder.stop();
+            return;
+          }
+        }
+      } else {
+        const curTr = trAudios[trIndex];
+        const curTrMs = curTr ? curTr.currentTime * 1000 : 0;
+        const totalElapsed = arabicClipMs + trElapsedPriorMs + curTrMs;
+        const ratio = Math.max(0, Math.min(1, totalElapsed / totalClipMs));
+        const activeSlide = options.slides[Math.min(trIndex, options.slides.length - 1)];
+        drawFrame(activeSlide?.number, ratio);
+        options.onProgress?.(Math.round(ratio * 100));
+      }
+
       rafId = requestAnimationFrame(tick);
     };
 
-    void audio
+    void arabicAudio
       .play()
       .then(() => {
         rafId = requestAnimationFrame(tick);

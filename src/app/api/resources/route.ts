@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { getActiveTranslationAudioSources } from "@/config/translation-audio-sources";
 import {
   buildQfCacheHeaders,
   getQfConfig,
@@ -143,6 +144,7 @@ export async function GET() {
           slug: r.slug ?? "",
           style: r.style ?? null,
         })),
+        translationAudioSources: getActiveTranslationAudioSources(),
       },
       {
         headers: buildQfCacheHeaders(

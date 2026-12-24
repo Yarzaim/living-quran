@@ -3,8 +3,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { PlaybackSpeed, RepeatMode } from "@/context/SettingsContext";
 import {
-  getTranslationVoiceById,
+  buildTranslationAyahAudioUrl,
+  findActiveVoiceById,
   type AudioPlaybackMode,
+  type PublicTranslationAudioSource,
 } from "@/lib/translation-audio";
 import type { AyahTimestamp } from "@/types/surah";
 
@@ -24,6 +26,7 @@ interface UseAudioRecitationOptions {
   audioMode: AudioPlaybackMode;
   enAudioVoiceId: string;
   urAudioVoiceId: string;
+  translationAudioSources: PublicTranslationAudioSource[];
   playbackSpeed: PlaybackSpeed;
   autoAdvance: boolean;
   repeatMode: RepeatMode;
@@ -83,6 +86,7 @@ export function useAudioRecitation({
   audioMode,
   enAudioVoiceId,
   urAudioVoiceId,
+  translationAudioSources,
   playbackSpeed,
   autoAdvance,
   repeatMode,
@@ -122,6 +126,7 @@ export function useAudioRecitation({
   const audioModeRef = useRef(audioMode);
   const enVoiceIdRef = useRef(enAudioVoiceId);
   const urVoiceIdRef = useRef(urAudioVoiceId);
+  const translationSourcesRef = useRef(translationAudioSources);
   const timestampsRef = useRef(timestamps);
   const totalAyahsRef = useRef(totalAyahs);
   const autoAdvanceRef = useRef(autoAdvance);
@@ -153,6 +158,9 @@ export function useAudioRecitation({
   useEffect(() => {
     urVoiceIdRef.current = urAudioVoiceId;
   }, [urAudioVoiceId]);
+  useEffect(() => {
+    translationSourcesRef.current = translationAudioSources;
+  }, [translationAudioSources]);
   useEffect(() => {
     timestampsRef.current = timestamps;
   }, [timestamps]);
@@ -281,8 +289,10 @@ export function useAudioRecitation({
   const getTranslationUrlForAyah = useCallback(
     (lang: "en" | "ur", sId: number, ayahNum: number): string => {
       const voiceId = lang === "en" ? enVoiceIdRef.current : urVoiceIdRef.current;
-      const voice = getTranslationVoiceById(lang, voiceId);
-      return voice.getAyahAudioUrl(sId, ayahNum);
+      const voice = findActiveVoiceById(translationSourcesRef.current, lang, voiceId);
+      if (!voice) return "";
+      const upstream = buildTranslationAyahAudioUrl(voice, sId, ayahNum);
+      return `/api/audio-proxy?url=${encodeURIComponent(upstream)}`;
     },
     []
   );
@@ -885,9 +895,11 @@ export function useAudioRecitation({
 
     const activeArtist =
       activeStep === "en"
-        ? getTranslationVoiceById("en", enAudioVoiceId).label
+        ? findActiveVoiceById(translationAudioSources, "en", enAudioVoiceId)?.label ??
+          "English Translation"
         : activeStep === "ur"
-        ? getTranslationVoiceById("ur", urAudioVoiceId).label
+        ? findActiveVoiceById(translationAudioSources, "ur", urAudioVoiceId)?.label ??
+          "Urdu Translation"
         : reciterName || "Quran Recitation";
 
     try {

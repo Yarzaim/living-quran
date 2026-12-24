@@ -24,6 +24,11 @@ import {
   type ShareBgStyle,
   type SharePaletteId,
 } from "@/lib/share-card-themes";
+import {
+  buildTranslationAyahAudioUrl,
+  getShareAllowedVoiceForLang,
+  type PublicTranslationAudioSource,
+} from "@/lib/translation-audio";
 import { getUiStrings } from "@/lib/i18n";
 import type {
   ApiAudioData,
@@ -49,6 +54,7 @@ interface ShareCardSheetProps {
   provider: DataProvider;
   hasLiveData: boolean;
   credits: ApiCredits | null;
+  translationAudioSources: PublicTranslationAudioSource[];
 }
 
 function cleanArabic(raw: string): string {
@@ -76,6 +82,7 @@ export function ShareCardSheet({
   provider,
   hasLiveData,
   credits,
+  translationAudioSources,
 }: ShareCardSheetProps) {
   const { settings } = useSettings();
   const t = getUiStrings(lang);
@@ -83,6 +90,7 @@ export function ShareCardSheet({
 
   const [mode, setMode] = useState<ShareMode>("text");
   const [contentLayout, setContentLayout] = useState<ShareContentLayout>("both");
+  const [shareAudioTrack, setShareAudioTrack] = useState<"arabic" | "arabic-translation">("arabic");
   const [ayahCount, setAyahCount] = useState<number>(1);
   const [paletteId, setPaletteId] = useState<SharePaletteId>(() =>
     getDefaultPaletteForEra(seerah.eraTheme)
@@ -181,6 +189,28 @@ export function ShareCardSheet({
     }
     return credits?.translations?.en || "M.A.S. Abdel Haleem";
   }, [contentLayout, exportLang, credits?.translations?.en, credits?.translations?.ur]);
+
+  const shareAllowedVoice = useMemo(
+    () =>
+      getShareAllowedVoiceForLang(
+        translationAudioSources,
+        exportLang,
+        exportLang === "ur" ? settings.urAudioVoiceId : settings.enAudioVoiceId
+      ),
+    [translationAudioSources, exportLang, settings.urAudioVoiceId, settings.enAudioVoiceId]
+  );
+
+  const canUseTranslationAudioInShare =
+    mode === "audio" && contentLayout !== "arabic-only" && Boolean(shareAllowedVoice);
+  const useTranslationAudioInShare =
+    canUseTranslationAudioInShare && shareAudioTrack === "arabic-translation";
+
+  // Automatically reset to Arabic-only share audio if the voice loses allowInShare or layout becomes arabic-only
+  useEffect(() => {
+    if (!canUseTranslationAudioInShare && shareAudioTrack !== "arabic") {
+      setShareAudioTrack("arabic");
+    }
+  }, [canUseTranslationAudioInShare, shareAudioTrack]);
 
   const fitResult = useMemo(() => {
     // Include fontsReadyTick so layout re-measures once Amiri / Nastaliq / Plus Jakarta are loaded
@@ -294,8 +324,23 @@ export function ShareCardSheet({
     abortRef.current = controller;
 
     try {
+      const translationAudioUrls =
+        useTranslationAudioInShare && shareAllowedVoice
+          ? slides.map(
+              (s) =>
+                `/api/audio-proxy?url=${encodeURIComponent(
+                  buildTranslationAyahAudioUrl(shareAllowedVoice, seerah.id, s.number)
+                )}`
+            )
+          : undefined;
+
       const result = await exportSyncedAudioClip({
         proxyAudioUrl,
+        translationAudioUrls,
+        translationAudioCredit:
+          useTranslationAudioInShare && shareAllowedVoice
+            ? shareAllowedVoice.creditText
+            : null,
         slides,
         contentLayout,
         isUrduTranslation: exportLang === "ur",
@@ -531,12 +576,22 @@ export function ShareCardSheet({
                 )}
               </div>
               {contentLayout !== "arabic-only" && resolvedTranslatorCredit && (
-                <p
-                  style={{ color: palette.textSecondary }}
-                  className="text-[10px] font-medium text-right whitespace-nowrap shrink-0"
-                >
-                  {resolvedTranslatorCredit}
-                </p>
+                <div className="min-w-0 text-right leading-tight">
+                  <p
+                    style={{ color: palette.textSecondary }}
+                    className="text-[10px] font-medium whitespace-nowrap"
+                  >
+                    {resolvedTranslatorCredit}
+                  </p>
+                  {useTranslationAudioInShare && shareAllowedVoice && (
+                    <p
+                      style={{ color: palette.textQuietest }}
+                      className="text-[9px] leading-snug mt-0.5"
+                    >
+                      {shareAllowedVoice.creditText}
+                    </p>
+                  )}
+                </div>
               )}
             </div>
           </div>
@@ -582,6 +637,27 @@ export function ShareCardSheet({
             { value: "translation-only", label: "Translation" },
           ]}
         />
+
+        {/* Optional Share Video Translation Audio Track (ONLY shown when allowInShare === true) */}
+        {canUseTranslationAudioInShare && shareAllowedVoice && (
+          <SegmentedControl<"arabic" | "arabic-translation">
+            ariaLabel={t.audioModeLabel}
+            value={shareAudioTrack}
+            onChange={(v) => {
+              setExportSuccess(false);
+              setExportError(null);
+              setShareAudioTrack(v);
+            }}
+            options={[
+              { value: "arabic", label: t.audioModeArabic, isUrdu },
+              {
+                value: "arabic-translation",
+                label: t.shareIncludeTranslationAudio,
+                isUrdu,
+              },
+            ]}
+          />
+        )}
 
         {/* Ayah Range Stepper (1–3) */}
         <div className="flex items-center justify-between gap-3">

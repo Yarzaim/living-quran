@@ -13,6 +13,8 @@ import { useBookmarks } from "@/context/BookmarksContext";
 import { useJournal } from "@/context/JournalContext";
 import { useProgress } from "@/context/ProgressContext";
 import { useAudioRecitation } from "@/hooks/useAudioRecitation";
+import { getUiStrings } from "@/lib/i18n";
+import type { PublicTranslationAudioSource } from "@/lib/translation-audio";
 import type {
   ApiVerseItem,
   DataProvider,
@@ -51,8 +53,14 @@ const EMPTY_CATALOG: ResourcesCatalog = {
   reciters: [],
 };
 
-export function LivingQuranApp() {
-  const { settings, hydrated: settingsHydrated } = useSettings();
+interface LivingQuranAppProps {
+  initialTranslationAudioSources?: PublicTranslationAudioSource[];
+}
+
+export function LivingQuranApp({
+  initialTranslationAudioSources = [],
+}: LivingQuranAppProps) {
+  const { settings, updateSetting, hydrated: settingsHydrated } = useSettings();
   const { bookmarks, lastRead, isBookmarked, toggleBookmark, updateLastRead, clearLastRead } =
     useBookmarks();
   const { entries: journalEntries } = useJournal();
@@ -102,10 +110,49 @@ export function LivingQuranApp() {
   const [isLoadingApi, setIsLoadingApi] = useState(true);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
   const [reloadNonce, setReloadNonce] = useState(0);
+  const [translationAudioSources, setTranslationAudioSources] = useState<
+    PublicTranslationAudioSource[]
+  >(initialTranslationAudioSources);
+  const [audioFallbackNotice, setAudioFallbackNotice] = useState<string | null>(null);
 
   const seerah = useMemo(() => getSeerahForSurah(activeSurahId), [activeSurahId]);
   const lang = settings.lang;
+  const t = getUiStrings(lang);
   const hydrated = settingsHydrated && surahHydrated;
+
+  // If the user's selected translation audio source was disabled or declined,
+  // fall back cleanly to Arabic-only audio and show a short localized notice.
+  useEffect(() => {
+    if (!hydrated) return;
+    const mode = settings.audioMode;
+    const usesEn = mode === "arabic-en" || mode === "en";
+    const usesUr = mode === "arabic-ur" || mode === "ur";
+    if (!usesEn && !usesUr) return;
+
+    const selectedId = usesEn ? settings.enAudioVoiceId : settings.urAudioVoiceId;
+    const targetLang = usesEn ? "en" : "ur";
+    const stillActive = translationAudioSources.some(
+      (s) => s.language === targetLang && s.id === selectedId
+    );
+    if (!stillActive) {
+      updateSetting("audioMode", "arabic");
+      setAudioFallbackNotice(t.translationAudioFallbackNotice);
+    }
+  }, [
+    hydrated,
+    settings.audioMode,
+    settings.enAudioVoiceId,
+    settings.urAudioVoiceId,
+    translationAudioSources,
+    t.translationAudioFallbackNotice,
+    updateSetting,
+  ]);
+
+  useEffect(() => {
+    if (!audioFallbackNotice) return;
+    const id = window.setTimeout(() => setAudioFallbackNotice(null), 6000);
+    return () => window.clearTimeout(id);
+  }, [audioFallbackNotice]);
 
   // Single source of truth for Surah picker's "Last read" indicator
   const savedAyahBySurah = useMemo<Record<number, number>>(
@@ -170,9 +217,13 @@ export function LivingQuranApp() {
               name: string;
               style?: string | { name?: string | null } | null;
             }[];
+            translationAudioSources?: PublicTranslationAudioSource[];
           } | null
         ) => {
           if (cancelled || !json) return;
+          if (Array.isArray(json.translationAudioSources)) {
+            setTranslationAudioSources(json.translationAudioSources);
+          }
           const allTafsirs = json.tafsirs ?? [];
           const normalizedReciters: ResourceOption[] = (json.reciters ?? []).map((r) => ({
             id: r.id,
@@ -516,6 +567,7 @@ export function LivingQuranApp() {
     audioMode: settings.audioMode,
     enAudioVoiceId: settings.enAudioVoiceId,
     urAudioVoiceId: settings.urAudioVoiceId,
+    translationAudioSources,
     playbackSpeed: settings.playbackSpeed,
     autoAdvance: settings.autoAdvance,
     repeatMode: settings.repeatMode,
@@ -635,6 +687,25 @@ export function LivingQuranApp() {
         className={`${atmosphereClass} relative flex h-[100dvh] w-full flex-col overflow-hidden transition-[background] duration-300 sm:h-[852px] sm:max-h-[92dvh] sm:max-w-[430px] sm:rounded-[44px] sm:border sm:border-[var(--hairline)]`}
       >
         <PwaManager />
+        {audioFallbackNotice && (
+          <div
+            role="status"
+            dir={lang === "ur" ? "rtl" : "ltr"}
+            className="absolute inset-x-4 top-14 z-40 flex items-center justify-between gap-2 rounded-xl border border-[var(--accent-border)] bg-[var(--surface-elevated)] px-3.5 py-2.5 text-[12.5px] text-[var(--text)] shadow-lg"
+          >
+            <span className={lang === "ur" ? "urdu-nastaliq leading-[1.9]" : ""}>
+              {audioFallbackNotice}
+            </span>
+            <button
+              type="button"
+              onClick={() => setAudioFallbackNotice(null)}
+              aria-label={t.close}
+              className="shrink-0 text-[12px] font-medium text-[var(--accent)] px-1.5 py-0.5"
+            >
+              ×
+            </button>
+          </div>
+        )}
         {activeScreen === "home" ? (
           <HomeView
             apiEnvironment={apiData?.environment}
@@ -891,6 +962,7 @@ export function LivingQuranApp() {
           arabicAudioUrl={apiData?.audio?.audioUrl ?? ""}
           reciterName={apiData?.audio?.reciterName ?? ""}
           reciters={catalog.reciters}
+          translationAudioSources={translationAudioSources}
           sleepTimerMode={audio.sleepTimerMode}
           sleepRemainingSec={audio.sleepRemainingSec}
           onSetSleepTimer={audio.setSleepTimer}
@@ -953,6 +1025,7 @@ export function LivingQuranApp() {
           hasLiveData={hasLiveVerses}
           isFallbackPreview={isFallbackPreview}
           credits={apiData?.credits ?? null}
+          translationAudioSources={translationAudioSources}
           environment={apiData?.environment}
           onClose={() => setIsCreditsOpen(false)}
         />
@@ -970,6 +1043,7 @@ export function LivingQuranApp() {
             provider={provider}
             hasLiveData={hasLiveVerses}
             credits={apiData?.credits ?? null}
+            translationAudioSources={translationAudioSources}
           />
         )}
       </div>

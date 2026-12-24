@@ -6,9 +6,10 @@ import { SheetShell } from "./SheetShell";
 import { ListRow, SegmentedControl } from "./ui/Primitives";
 import { useSettings, type PlaybackSpeed, type RepeatMode } from "@/context/SettingsContext";
 import {
-  getTranslationVoiceById,
+  findActiveVoiceById,
   getVoicesForLang,
   type AudioPlaybackMode,
+  type PublicTranslationAudioSource,
 } from "@/lib/translation-audio";
 import { getUiStrings } from "@/lib/i18n";
 import type { AyahLoopCount, AyahLoopMode, SleepTimerMode } from "@/hooks/useAudioRecitation";
@@ -29,6 +30,7 @@ interface AudioSheetProps {
   arabicAudioUrl: string;
   reciterName: string;
   reciters: ResourceOption[];
+  translationAudioSources: PublicTranslationAudioSource[];
   sleepTimerMode: SleepTimerMode;
   sleepRemainingSec: number | null;
   onSetSleepTimer: (mode: SleepTimerMode) => void;
@@ -90,6 +92,7 @@ export function AudioSheet({
   arabicAudioUrl,
   reciterName,
   reciters,
+  translationAudioSources,
   sleepTimerMode,
   sleepRemainingSec,
   onSetSleepTimer,
@@ -116,10 +119,16 @@ export function AudioSheet({
   const toggleRow = (row: ExpandedRow) =>
     setExpanded((prev) => (prev === row ? null : row));
 
-  const enVoices = getVoicesForLang("en");
-  const urVoices = getVoicesForLang("ur");
-  const activeEnVoice = getTranslationVoiceById("en", settings.enAudioVoiceId);
-  const activeUrVoice = getTranslationVoiceById("ur", settings.urAudioVoiceId);
+  const enVoices = getVoicesForLang(translationAudioSources, "en");
+  const urVoices = getVoicesForLang(translationAudioSources, "ur");
+  const activeEnVoice = findActiveVoiceById(translationAudioSources, "en", settings.enAudioVoiceId) ?? enVoices[0] ?? null;
+  const activeUrVoice = findActiveVoiceById(translationAudioSources, "ur", settings.urAudioVoiceId) ?? urVoices[0] ?? null;
+
+  const availableModes: AudioPlaybackMode[] = [
+    "arabic",
+    ...(enVoices.length > 0 ? (["arabic-en", "en"] as AudioPlaybackMode[]) : []),
+    ...(urVoices.length > 0 ? (["arabic-ur", "ur"] as AudioPlaybackMode[]) : []),
+  ];
 
   const modeLabels: Record<AudioPlaybackMode, string> = {
     arabic: t.audioModeArabic,
@@ -263,9 +272,7 @@ export function AudioSheet({
             />
             {expanded === "mode" && (
               <div className="pb-3 space-y-1">
-                {(
-                  ["arabic", "arabic-en", "arabic-ur", "en", "ur"] as AudioPlaybackMode[]
-                ).map((modeId) => {
+                {availableModes.map((modeId) => {
                   const active = settings.audioMode === modeId;
                   return (
                     <button
@@ -344,97 +351,101 @@ export function AudioSheet({
             )}
           </div>
 
-          {/* 3. English Narrator */}
-          <div>
-            <ListRow
-              dir={isUrdu ? "rtl" : "ltr"}
-              title={
-                <span className={isUrdu ? "urdu-nastaliq text-[14.5px]" : ""}>
-                  {t.englishNarratorLabel}
-                </span>
-              }
-              trailing={
-                <span className="text-[13px] text-[var(--muted)] truncate max-w-[160px]">
-                  {activeEnVoice.narrator}
-                </span>
-              }
-              onClick={() => toggleRow("enVoice")}
-            />
-            {expanded === "enVoice" && (
-              <div className="pb-3 space-y-2">
-                {enVoices.map((v) => {
-                  const active = activeEnVoice.id === v.id;
-                  return (
-                    <button
-                      key={v.id}
-                      type="button"
-                      onClick={() => {
-                        updateSetting("enAudioVoiceId", v.id);
-                        setExpanded(null);
-                      }}
-                      className={`w-full min-h-[44px] flex items-center justify-between gap-2 rounded-xl px-3 text-left text-[13.5px] ${
-                        active
-                          ? "bg-[var(--accent-soft)] text-[var(--accent)] font-medium"
-                          : "text-[var(--text)] hover:bg-[var(--surface)]"
-                      }`}
-                    >
-                      <span className="truncate">{v.label}</span>
-                      {active && <Check className="w-4 h-4 shrink-0" />}
-                    </button>
-                  );
-                })}
-                <p className="px-1 text-[11.5px] leading-relaxed text-[var(--muted)]">
-                  {activeEnVoice.attributionNote}
-                </p>
-              </div>
-            )}
-          </div>
+          {/* 3. English Narrator (only shown when at least one EN source is active) */}
+          {enVoices.length > 0 && activeEnVoice && (
+            <div>
+              <ListRow
+                dir={isUrdu ? "rtl" : "ltr"}
+                title={
+                  <span className={isUrdu ? "urdu-nastaliq text-[14.5px]" : ""}>
+                    {t.englishNarratorLabel}
+                  </span>
+                }
+                trailing={
+                  <span className="text-[13px] text-[var(--muted)] truncate max-w-[160px]">
+                    {activeEnVoice.reader}
+                  </span>
+                }
+                onClick={() => toggleRow("enVoice")}
+              />
+              {expanded === "enVoice" && (
+                <div className="pb-3 space-y-2">
+                  {enVoices.map((v) => {
+                    const active = activeEnVoice.id === v.id;
+                    return (
+                      <button
+                        key={v.id}
+                        type="button"
+                        onClick={() => {
+                          updateSetting("enAudioVoiceId", v.id);
+                          setExpanded(null);
+                        }}
+                        className={`w-full min-h-[44px] flex items-center justify-between gap-2 rounded-xl px-3 text-left text-[13.5px] ${
+                          active
+                            ? "bg-[var(--accent-soft)] text-[var(--accent)] font-medium"
+                            : "text-[var(--text)] hover:bg-[var(--surface)]"
+                        }`}
+                      >
+                        <span className="truncate">{v.label}</span>
+                        {active && <Check className="w-4 h-4 shrink-0" />}
+                      </button>
+                    );
+                  })}
+                  <p className="px-1 text-[11.5px] leading-relaxed text-[var(--muted)]">
+                    {activeEnVoice.creditText}
+                  </p>
+                </div>
+              )}
+            </div>
+          )}
 
-          {/* 4. Urdu Narrator */}
-          <div>
-            <ListRow
-              dir={isUrdu ? "rtl" : "ltr"}
-              title={
-                <span className={isUrdu ? "urdu-nastaliq text-[14.5px]" : ""}>
-                  {t.urduNarratorLabel}
-                </span>
-              }
-              trailing={
-                <span className="text-[13px] text-[var(--muted)] truncate max-w-[160px]">
-                  {activeUrVoice.narrator}
-                </span>
-              }
-              onClick={() => toggleRow("urVoice")}
-            />
-            {expanded === "urVoice" && (
-              <div className="pb-3 space-y-2">
-                {urVoices.map((v) => {
-                  const active = activeUrVoice.id === v.id;
-                  return (
-                    <button
-                      key={v.id}
-                      type="button"
-                      onClick={() => {
-                        updateSetting("urAudioVoiceId", v.id);
-                        setExpanded(null);
-                      }}
-                      className={`w-full min-h-[44px] flex items-center justify-between gap-2 rounded-xl px-3 text-left text-[13.5px] ${
-                        active
-                          ? "bg-[var(--accent-soft)] text-[var(--accent)] font-medium"
-                          : "text-[var(--text)] hover:bg-[var(--surface)]"
-                      }`}
-                    >
-                      <span className="truncate">{v.label}</span>
-                      {active && <Check className="w-4 h-4 shrink-0" />}
-                    </button>
-                  );
-                })}
-                <p className="px-1 text-[11.5px] leading-relaxed text-[var(--muted)]">
-                  {activeUrVoice.attributionNote}
-                </p>
-              </div>
-            )}
-          </div>
+          {/* 4. Urdu Narrator (only shown when at least one UR source is active) */}
+          {urVoices.length > 0 && activeUrVoice && (
+            <div>
+              <ListRow
+                dir={isUrdu ? "rtl" : "ltr"}
+                title={
+                  <span className={isUrdu ? "urdu-nastaliq text-[14.5px]" : ""}>
+                    {t.urduNarratorLabel}
+                  </span>
+                }
+                trailing={
+                  <span className="text-[13px] text-[var(--muted)] truncate max-w-[160px]">
+                    {activeUrVoice.reader}
+                  </span>
+                }
+                onClick={() => toggleRow("urVoice")}
+              />
+              {expanded === "urVoice" && (
+                <div className="pb-3 space-y-2">
+                  {urVoices.map((v) => {
+                    const active = activeUrVoice.id === v.id;
+                    return (
+                      <button
+                        key={v.id}
+                        type="button"
+                        onClick={() => {
+                          updateSetting("urAudioVoiceId", v.id);
+                          setExpanded(null);
+                        }}
+                        className={`w-full min-h-[44px] flex items-center justify-between gap-2 rounded-xl px-3 text-left text-[13.5px] ${
+                          active
+                            ? "bg-[var(--accent-soft)] text-[var(--accent)] font-medium"
+                            : "text-[var(--text)] hover:bg-[var(--surface)]"
+                        }`}
+                      >
+                        <span className="truncate">{v.label}</span>
+                        {active && <Check className="w-4 h-4 shrink-0" />}
+                      </button>
+                    );
+                  })}
+                  <p className="px-1 text-[11.5px] leading-relaxed text-[var(--muted)]">
+                    {activeUrVoice.creditText}
+                  </p>
+                </div>
+              )}
+            </div>
+          )}
 
           {/* 5. Speed */}
           <div>

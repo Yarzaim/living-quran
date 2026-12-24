@@ -200,6 +200,8 @@ export interface UiStrings {
   loadErrorMessage: string;
   searchErrorMessage: string;
   shareTooLongMessage: string;
+  translationAudioFallbackNotice: string;
+  shareIncludeTranslationAudio: string;
 }
 
 const EN_STRINGS: UiStrings = {
@@ -389,6 +391,9 @@ const EN_STRINGS: UiStrings = {
   searchErrorMessage: "Could not complete your search right now. Please try again.",
   shareTooLongMessage:
     "This selection is too long to stay readable on a share card. Try Arabic only, Translation only, or a shorter ayah.",
+  translationAudioFallbackNotice:
+    "Selected translation audio is unavailable. Switched to Arabic only.",
+  shareIncludeTranslationAudio: "Arabic + Translation audio",
 };
 
 const ROMAN_STRINGS: UiStrings = {
@@ -566,6 +571,9 @@ const ROMAN_STRINGS: UiStrings = {
   searchErrorMessage: "Is waqt talash mukammal nahi ho saki. Dobara koshish karein.",
   shareTooLongMessage:
     "Yeh muntakhab ayat share card par saaf parhne ke liye bohat lambi hai. Sirf Arbi, sirf Tarjuma, ya chhoti ayat chunein.",
+  translationAudioFallbackNotice:
+    "Muntakhab tarjuma audio dastyab nahi. Sirf Arbi tilawat par muntaqil kar diya gaya hai.",
+  shareIncludeTranslationAudio: "Arbi + Tarjuma audio",
 };
 
 const UR_STRINGS: UiStrings = {
@@ -755,6 +763,9 @@ const UR_STRINGS: UiStrings = {
   searchErrorMessage: "اس وقت تلاش مکمل نہیں ہو سکی۔ براہِ کرم دوبارہ کوشش کریں۔",
   shareTooLongMessage:
     "یہ منتخب آیت شیئر کارڈ پر صاف پڑھنے کے لیے بہت طویل ہے۔ صرف عربی، صرف ترجمہ، یا مختصر آیت منتخب کریں۔",
+  translationAudioFallbackNotice:
+    "منتخب ترجمہ آڈیو دستیاب نہیں۔ صرف عربی تلاوت پر منتقل کر دیا گیا ہے۔",
+  shareIncludeTranslationAudio: "عربی + ترجمہ آڈیو",
 };
 
 const DICTIONARIES: Record<LanguageCode, UiStrings> = {

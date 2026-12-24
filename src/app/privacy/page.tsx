@@ -85,8 +85,10 @@ export default function PrivacyPolicyPage() {
             To keep reading fast and reduce upstream load, Quran Foundation API responses may be
             temporarily cached across our server, CDN, and browser Service Worker for strictly under
             7 days (maximum 6 days from the original upstream fetch). Expired entries are deleted
-            and never served. The app does not store permanent offline downloads of Quran text or
-            audio.
+            and never served. Spoken translation audio streamed via EveryAyah.com is sent with{" "}
+            <code className="text-[13px]">Cache-Control: no-store</code> and is never stored in the
+            Service Worker, IndexedDB, or Cache Storage. The app does not store offline downloads of
+            Quran text or audio.
           </p>
         </section>
 

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { SheetShell } from "./SheetShell";
+import type { PublicTranslationAudioSource } from "@/lib/translation-audio";
 import type { ApiCredits, DataProvider, LanguageCode, SeerahMetadata } from "@/types/surah";
 
 interface CreditsModalProps {
@@ -12,6 +13,7 @@ interface CreditsModalProps {
   hasLiveData: boolean;
   isFallbackPreview: boolean;
   credits: ApiCredits | null;
+  translationAudioSources: PublicTranslationAudioSource[];
   environment?: "production" | "prelive";
   onClose: () => void;
 }
@@ -24,6 +26,7 @@ export function CreditsModal({
   hasLiveData,
   isFallbackPreview,
   credits,
+  translationAudioSources,
   onClose,
 }: CreditsModalProps) {
   const providerHeading = isFallbackPreview
@@ -88,10 +91,27 @@ export function CreditsModal({
               {credits.tafsir.chapterInfoSource}
             </p>
           )}
-          <p>
-            <span className="text-[var(--text)] font-medium">Spoken Translation Audio: </span>
-            Streamed via EveryAyah.com (Ibrahim Walk, Shamshad Ali Khan, Dr. Farhat Hashmi)
-          </p>
+
+          {translationAudioSources.length > 0 && (
+            <div className="pt-2 space-y-1">
+              <p className="text-[var(--text)] font-medium">Spoken Translation Audio:</p>
+              <ul className="space-y-1 pl-3 list-disc">
+                {translationAudioSources.map((src) => (
+                  <li key={src.id}>
+                    <span>{src.creditText}</span>{" "}
+                    <a
+                      href={src.link}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="text-[var(--accent)] hover:underline"
+                    >
+                      ({src.sourceHost})
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
         </div>
 
         <div className="pt-4 flex items-center gap-4 text-[12.5px]">

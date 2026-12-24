@@ -22,6 +22,7 @@ export interface ShareCardFrameOptions {
   surahTitle: string;
   rangeLabel: string;
   translatorCredit?: string | null;
+  translationAudioCredit?: string | null;
   reciterName?: string | null;
   hasLiveQfData: boolean;
   isVideoFrame: boolean;
@@ -624,6 +625,27 @@ export function renderShareCardFrame(
     ctx.font = `400 18px ${fonts.sansFont}`;
     ctx.fillStyle = quietestInk;
     ctx.fillText("via Quran Foundation", PAD_X, SHARE_CANVAS_H - 64);
+  }
+
+  // Bottom-right line 2: Spoken translation audio credit (reader, translator, everyayah.com) — never truncated
+  if (options.isVideoFrame && options.translationAudioCredit) {
+    ctx.font = `400 18px ${fonts.sansFont}`;
+    const qfLeftW = options.hasLiveQfData
+      ? ctx.measureText("via Quran Foundation").width
+      : 0;
+    const maxAudioCreditW = SHARE_CANVAS_W - PAD_X * 2 - qfLeftW - 28;
+    let audioCreditSize = 18;
+    ctx.textAlign = "right";
+    ctx.font = `400 ${audioCreditSize}px ${fonts.sansFont}`;
+    while (
+      audioCreditSize > 13 &&
+      ctx.measureText(options.translationAudioCredit).width > maxAudioCreditW
+    ) {
+      audioCreditSize -= 1;
+      ctx.font = `400 ${audioCreditSize}px ${fonts.sansFont}`;
+    }
+    ctx.fillStyle = secondaryInk;
+    ctx.fillText(options.translationAudioCredit, SHARE_CANVAS_W - PAD_X, SHARE_CANVAS_H - 64);
   }
 }
 
