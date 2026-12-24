@@ -91,7 +91,7 @@ function cleanArabic(raw: string): string {
 }
 
 export function HomeView({
-  apiEnvironment = "prelive",
+  apiEnvironment,
   onOpenSurahAyah,
   onListenSurahAyah,
   onShareSurahAyah,
@@ -121,7 +121,7 @@ export function HomeView({
   const lang = settings.lang;
   const t = getUiStrings(lang);
   const isUrdu = lang === "ur";
-  const isPrelive = apiEnvironment !== "production";
+  const isPrelive = apiEnvironment === "prelive";
   const useIndoPak =
     settings.arabicScript === "indopak" || (settings.arabicScript === "auto" && isUrdu);
 

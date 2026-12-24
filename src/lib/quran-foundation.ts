@@ -126,6 +126,11 @@ export function getQfConfig() {
       ? "https://apis-prelive.quran.foundation/content/api/v4"
       : "https://apis.quran.foundation/content/api/v4";
 
+  const searchBaseUrl =
+    env === "prelive"
+      ? "https://apis-prelive.quran.foundation"
+      : "https://apis.quran.foundation";
+
   return {
     clientId,
     clientSecret,
@@ -134,6 +139,7 @@ export function getQfConfig() {
     fallbackMode,
     authBaseUrl,
     apiBaseUrl,
+    searchBaseUrl,
     isConfigured: Boolean(clientId && clientSecret),
     hasPartialCredentials: Boolean((clientId && !clientSecret) || (!clientId && clientSecret)),
   };
@@ -287,6 +293,7 @@ export async function qfFetchJson<T>(
   options?: {
     ttlMs?: number;
     bypassCache?: boolean;
+    baseUrl?: string;
   }
 ): Promise<{ data: T; cachedAt: string; fromCache: boolean }> {
   const { clientId, env, scopes, apiBaseUrl, isConfigured } = getQfConfig();
@@ -298,7 +305,8 @@ export async function qfFetchJson<T>(
   }
 
   const normalizedPath = endpointPath.startsWith("/") ? endpointPath : `/${endpointPath}`;
-  const cacheKey = `${env}:${normalizedPath}`;
+  const effectiveBaseUrl = options?.baseUrl ?? apiBaseUrl;
+  const cacheKey = `${env}:${effectiveBaseUrl}${normalizedPath}`;
   const ttlMs = options?.ttlMs ?? SEVEN_DAYS_MS;
 
   if (!options?.bypassCache) {
@@ -317,7 +325,7 @@ export async function qfFetchJson<T>(
 
   while (true) {
     const token = await getAccessToken(hasRetriedAuth);
-    const url = `${apiBaseUrl}${normalizedPath}`;
+    const url = `${effectiveBaseUrl}${normalizedPath}`;
 
     const res = await fetch(url, {
       method: "GET",

@@ -5,6 +5,7 @@ import {
   QfConfigError,
   qfFetchJson,
 } from "@/lib/quran-foundation";
+import { resolveSearchQuery } from "@/lib/search-aliases";
 
 interface QfSearchTranslation {
   text?: string;
@@ -13,11 +14,24 @@ interface QfSearchTranslation {
 }
 
 interface QfSearchResultItem {
-  verse_key: string;
+  verse_key?: string;
+  key?: string;
   verse_id?: number;
   text?: string;
+  verse_text?: string;
+  text_uthmani?: string;
+  name?: string;
+  result_type?: string;
   highlighted?: string | null;
   translations?: QfSearchTranslation[];
+}
+
+interface QfVerseByKeyResponse {
+  verse?: {
+    verse_key: string;
+    text_uthmani?: string;
+    translations?: { resource_id: number; text: string }[];
+  };
 }
 
 interface QfSearchResponse {
@@ -27,6 +41,15 @@ interface QfSearchResponse {
     current_page?: number;
     total_pages?: number;
     results?: QfSearchResultItem[];
+  };
+  result?: {
+    verses?: QfSearchResultItem[];
+    navigation?: QfSearchResultItem[];
+  };
+  pagination?: {
+    total_records?: number;
+    current_page?: number;
+    total_pages?: number;
   };
 }
 
@@ -77,7 +100,7 @@ export async function GET(request: Request) {
     Math.max(1, Number.parseInt(url.searchParams.get("size") ?? "12", 10) || 12)
   );
 
-  const { env, isConfigured } = getQfConfig();
+  const { env, isConfigured, searchBaseUrl } = getQfConfig();
 
   // Gently return empty payload for empty or 1-character queries (no harsh 400 flash)
   if (rawQ.length < 2) {
@@ -131,39 +154,78 @@ export async function GET(request: Request) {
   }
 
   try {
-    const endpoint = `/search?q=${encodeURIComponent(rawQ)}&size=${size}&page=${page}&language=${language}`;
+    // Expand known Roman Urdu aliases (e.g., "sabr" -> "patience") cleanly server-side too
+    const alias = resolveSearchQuery(rawQ);
+    const effectiveQ = alias.expandedQuery || rawQ;
+
+    // Official Quran Foundation Search API v1 (/search/v1/search)
+    const endpoint = `/search/v1/search?query=${encodeURIComponent(effectiveQ)}&mode=advanced&size=${size}&page=${page}&language=${language}`;
     const { data } = await qfFetchJson<QfSearchResponse>(endpoint, {
       ttlMs: 5 * 60 * 1000,
+      baseUrl: searchBaseUrl,
     });
 
-    const rawResults = data.search?.results ?? [];
-    const results = rawResults
+    const rawResults = data.result?.verses ?? data.search?.results ?? [];
+    const baseResults = rawResults
       .map((item) => {
-        const [sStr, aStr] = (item.verse_key ?? "").split(":");
+        const keyStr = item.verse_key ?? item.key ?? "";
+        const [sStr, aStr] = keyStr.split(":");
         const surahId = Number.parseInt(sStr ?? "0", 10);
         const ayahNumber = Number.parseInt(aStr ?? "0", 10);
-        const rawSnippetHtml = item.translations?.[0]?.text ?? item.highlighted ?? "";
+        const rawArabic = item.text_uthmani ?? item.verse_text ?? item.text ?? "";
+        const rawSnippetHtml =
+          item.translations?.[0]?.text ?? item.highlighted ?? item.name ?? "";
         const highlightTokens = extractHighlightTokens(rawSnippetHtml);
         return {
-          verseKey: item.verse_key,
+          verseKey: keyStr,
           surahId,
           ayahNumber,
-          arabic: sanitizeArabic(item.text ?? ""),
+          arabic: sanitizeArabic(rawArabic),
           snippet: stripTags(rawSnippetHtml),
           highlightTokens,
         };
       })
       .filter((r) => r.surahId >= 1 && r.ayahNumber >= 1);
 
-    const totalResults = data.search?.total_results ?? results.length;
-    const totalPages = data.search?.total_pages ?? (results.length > 0 ? page : 0);
+    // If Search v1 returned lean verse keys without Arabic/snippet text, hydrate from Content API (7-day cached)
+    const trId = language === "ur" ? 234 : 85;
+    const results = await Promise.all(
+      baseResults.map(async (item) => {
+        if (item.arabic && item.snippet) return item;
+        try {
+          const { data: vData } = await qfFetchJson<QfVerseByKeyResponse>(
+            `/verses/by_key/${encodeURIComponent(item.verseKey)}?translations=${trId}&fields=text_uthmani`
+          );
+          const v = vData.verse;
+          const hydratedArabic = item.arabic || sanitizeArabic(v?.text_uthmani ?? "");
+          const hydratedSnippet =
+            item.snippet || stripTags(v?.translations?.[0]?.text ?? "");
+          return {
+            ...item,
+            arabic: hydratedArabic,
+            snippet: hydratedSnippet,
+            highlightTokens:
+              item.highlightTokens.length > 0 ? item.highlightTokens : [effectiveQ],
+          };
+        } catch {
+          return item;
+        }
+      })
+    );
+
+    const totalResults =
+      data.pagination?.total_records ?? data.search?.total_results ?? results.length;
+    const totalPages =
+      data.pagination?.total_pages ??
+      data.search?.total_pages ??
+      (results.length > 0 ? page : 0);
 
     return NextResponse.json(
       {
         configured: true,
         environment: env,
-        queryUsed: rawQ,
-        page: data.search?.current_page ?? page,
+        queryUsed: effectiveQ,
+        page: data.pagination?.current_page ?? data.search?.current_page ?? page,
         totalResults,
         totalPages,
         source: "quran-foundation",

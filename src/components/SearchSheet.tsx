@@ -193,7 +193,7 @@ function renderHighlightedSnippet(
 export function SearchSheet({
   isOpen,
   lang,
-  apiEnvironment = "prelive",
+  apiEnvironment,
   activeSurahId,
   loadedVerses,
   onClose,
@@ -203,7 +203,7 @@ export function SearchSheet({
   const { entries: journalEntries } = useJournal();
   const t = getUiStrings(lang);
   const isUrdu = lang === "ur";
-  const isPrelive = apiEnvironment !== "production";
+  const isPrelive = apiEnvironment === "prelive";
 
   const inputRef = useRef<HTMLInputElement | null>(null);
   const abortRef = useRef<AbortController | null>(null);

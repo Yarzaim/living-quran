@@ -103,7 +103,7 @@ export function WordTooltip({
   totalWords,
   useIndoPak,
   lang,
-  apiEnvironment = "prelive",
+  apiEnvironment,
   reducedMotion,
   onClose,
   onPrevWord,
@@ -117,7 +117,7 @@ export function WordTooltip({
 
   const isUrdu = lang === "ur";
   const t = getUiStrings(lang);
-  const isPrelive = apiEnvironment !== "production";
+  const isPrelive = apiEnvironment === "prelive";
   const matchedRoot = word ? findVerifiedRoot(word) : null;
   const isWordGlossUrdu =
     word?.translationLanguage === "urdu" ||

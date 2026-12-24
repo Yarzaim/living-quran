@@ -42,7 +42,7 @@ export function SurahPickerSheet({
   const [query, setQuery] = useState("");
   const t = getUiStrings(lang);
   const isUrdu = lang === "ur";
-  const isPrelive = apiEnvironment !== "production";
+  const isPrelive = apiEnvironment === "prelive";
 
   const filteredSurahs = useMemo(() => {
     const q = query.trim().toLowerCase();
