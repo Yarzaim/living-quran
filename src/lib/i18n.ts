@@ -245,6 +245,22 @@ export interface UiStrings {
   advancedLabel: string;
   backLabel: string;
   juzTabLabel: string;
+  // Bilingual Audio Mode & Offline Downloads
+  audioModeLabel: string;
+  audioModeArabic: string;
+  audioModeArabicEn: string;
+  audioModeArabicUr: string;
+  audioModeEn: string;
+  audioModeUr: string;
+  englishNarratorLabel: string;
+  urduNarratorLabel: string;
+  offlineTextPackLabel: string;
+  downloadAll114: string;
+  downloadingSurahs: string;
+  clearOfflineData: string;
+  storageUsedLabel: string;
+  offlineSurahAudioLabel: string;
+  savedOfflineLabel: string;
 }
 
 const EN_STRINGS: UiStrings = {
@@ -479,6 +495,21 @@ const EN_STRINGS: UiStrings = {
   advancedLabel: "Advanced",
   backLabel: "Back",
   juzTabLabel: "Juz",
+  audioModeLabel: "Audio mode",
+  audioModeArabic: "Arabic only",
+  audioModeArabicEn: "Arabic + English",
+  audioModeArabicUr: "Arabic + Urdu",
+  audioModeEn: "English only",
+  audioModeUr: "Urdu only",
+  englishNarratorLabel: "English narrator",
+  urduNarratorLabel: "Urdu narrator",
+  offlineTextPackLabel: "Offline Quran text (114 surahs)",
+  downloadAll114: "Download all 114 surahs",
+  downloadingSurahs: "Downloading",
+  clearOfflineData: "Clear offline data",
+  storageUsedLabel: "Device storage",
+  offlineSurahAudioLabel: "Offline audio for this surah",
+  savedOfflineLabel: "Saved offline",
 };
 
 const ROMAN_STRINGS: UiStrings = {
@@ -694,6 +725,21 @@ const ROMAN_STRINGS: UiStrings = {
   advancedLabel: "Mazeed",
   backLabel: "Wapas",
   juzTabLabel: "Juz",
+  audioModeLabel: "Audio ka andaz",
+  audioModeArabic: "Sirf Arbi",
+  audioModeArabicEn: "Arbi + English",
+  audioModeArabicUr: "Arbi + Urdu",
+  audioModeEn: "Sirf English",
+  audioModeUr: "Sirf Urdu",
+  englishNarratorLabel: "English awaaz",
+  urduNarratorLabel: "Urdu awaaz",
+  offlineTextPackLabel: "Offline Quran matan (114 suratein)",
+  downloadAll114: "Tamam 114 suratein download karein",
+  downloadingSurahs: "Download ho raha hai",
+  clearOfflineData: "Offline data saaf karein",
+  storageUsedLabel: "Device storage",
+  offlineSurahAudioLabel: "Is surah ki offline audio",
+  savedOfflineLabel: "Offline mehfooz",
 };
 
 const UR_STRINGS: UiStrings = {
@@ -928,6 +974,21 @@ const UR_STRINGS: UiStrings = {
   advancedLabel: "مزید",
   backLabel: "واپس",
   juzTabLabel: "پارے",
+  audioModeLabel: "آڈیو کا انداز",
+  audioModeArabic: "صرف عربی",
+  audioModeArabicEn: "عربی + انگریزی",
+  audioModeArabicUr: "عربی + اردو",
+  audioModeEn: "صرف انگریزی",
+  audioModeUr: "صرف اردو",
+  englishNarratorLabel: "انگریزی آواز",
+  urduNarratorLabel: "اردو آواز",
+  offlineTextPackLabel: "آف لائن قرآن متن (114 سورتیں)",
+  downloadAll114: "تمام 114 سورتیں ڈاؤن لوڈ کریں",
+  downloadingSurahs: "ڈاؤن لوڈ ہو رہا ہے",
+  clearOfflineData: "آف لائن ڈیٹا صاف کریں",
+  storageUsedLabel: "ڈیوائس اسٹوریج",
+  offlineSurahAudioLabel: "اس سورت کی آف لائن آڈیو",
+  savedOfflineLabel: "آف لائن محفوظ",
 };
 
 const DICTIONARIES: Record<LanguageCode, UiStrings> = {

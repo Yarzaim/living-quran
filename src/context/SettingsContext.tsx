@@ -9,6 +9,11 @@ import {
   type ReactNode,
 } from "react";
 import type { LanguageCode } from "@/types/surah";
+import {
+  DEFAULT_EN_VOICE_ID,
+  DEFAULT_UR_VOICE_ID,
+  type AudioPlaybackMode,
+} from "@/lib/translation-audio";
 
 export type ArabicScriptMode = "auto" | "uthmani" | "indopak";
 export type LineSpacingPreset = "compact" | "comfortable" | "airy";
@@ -38,6 +43,9 @@ export interface AppSettings {
   reducedMotion: boolean;
   // 4. Audio & Playback (Reader + Share Audio Clips)
   reciterId: number | null;
+  audioMode: AudioPlaybackMode;
+  enAudioVoiceId: string;
+  urAudioVoiceId: string;
   playbackSpeed: PlaybackSpeed;
   autoScroll: boolean;
   autoAdvance: boolean;
@@ -68,6 +76,9 @@ export const DEFAULT_SETTINGS: AppSettings = {
   ambientGlow: true,
   reducedMotion: false,
   reciterId: null,
+  audioMode: "arabic",
+  enAudioVoiceId: DEFAULT_EN_VOICE_ID,
+  urAudioVoiceId: DEFAULT_UR_VOICE_ID,
   playbackSpeed: 1,
   autoScroll: true,
   autoAdvance: true,
@@ -151,6 +162,22 @@ function mergeStoredSettings(raw: unknown): AppSettings {
     reducedMotion:
       typeof obj.reducedMotion === "boolean" ? obj.reducedMotion : DEFAULT_SETTINGS.reducedMotion,
     reciterId: typeof obj.reciterId === "number" ? obj.reciterId : null,
+    audioMode:
+      obj.audioMode === "arabic" ||
+      obj.audioMode === "arabic-en" ||
+      obj.audioMode === "arabic-ur" ||
+      obj.audioMode === "en" ||
+      obj.audioMode === "ur"
+        ? obj.audioMode
+        : DEFAULT_SETTINGS.audioMode,
+    enAudioVoiceId:
+      typeof obj.enAudioVoiceId === "string" && obj.enAudioVoiceId.trim()
+        ? obj.enAudioVoiceId
+        : DEFAULT_SETTINGS.enAudioVoiceId,
+    urAudioVoiceId:
+      typeof obj.urAudioVoiceId === "string" && obj.urAudioVoiceId.trim()
+        ? obj.urAudioVoiceId
+        : DEFAULT_SETTINGS.urAudioVoiceId,
     playbackSpeed:
       obj.playbackSpeed === 0.75 ||
       obj.playbackSpeed === 1 ||

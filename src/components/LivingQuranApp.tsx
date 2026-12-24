@@ -13,6 +13,11 @@ import { useBookmarks } from "@/context/BookmarksContext";
 import { useJournal } from "@/context/JournalContext";
 import { useProgress } from "@/context/ProgressContext";
 import { useAudioRecitation } from "@/hooks/useAudioRecitation";
+import {
+  getOfflineStorageSummary,
+  getOfflineSurah,
+  saveOfflineSurah,
+} from "@/lib/offline-db";
 import type {
   ApiVerseItem,
   DataProvider,
@@ -122,6 +127,20 @@ export function LivingQuranApp() {
   const [isLoadingApi, setIsLoadingApi] = useState(true);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
   const [reloadNonce, setReloadNonce] = useState(0);
+  const [offlineSurahIds, setOfflineSurahIds] = useState<number[]>([]);
+
+  const refreshOfflineSurahIds = useCallback(() => {
+    void getOfflineStorageSummary().then((summary) => {
+      const merged = Array.from(
+        new Set([...summary.savedSurahIds, ...summary.audioSurahIds])
+      );
+      setOfflineSurahIds(merged);
+    });
+  }, []);
+
+  useEffect(() => {
+    refreshOfflineSurahIds();
+  }, [refreshOfflineSurahIds]);
 
   const seerah = useMemo(() => getSeerahForSurah(activeSurahId), [activeSurahId]);
   const lang = settings.lang;
@@ -190,11 +209,25 @@ export function LivingQuranApp() {
           json: {
             translations?: { english?: ResourceOption[]; urdu?: ResourceOption[] };
             tafsirs?: ResourceOption[];
-            reciters?: ResourceOption[];
+            reciters?: {
+              id: number;
+              name: string;
+              style?: string | { name?: string | null } | null;
+            }[];
           } | null
         ) => {
           if (cancelled || !json) return;
           const allTafsirs = json.tafsirs ?? [];
+          const normalizedReciters: ResourceOption[] = (json.reciters ?? []).map((r) => ({
+            id: r.id,
+            name: r.name,
+            style:
+              typeof r.style === "string"
+                ? r.style
+                : r.style && typeof r.style === "object" && typeof r.style.name === "string"
+                ? r.style.name
+                : undefined,
+          }));
           setCatalog({
             englishTranslations: json.translations?.english ?? [],
             urduTranslations: json.translations?.urdu ?? [],
@@ -202,7 +235,7 @@ export function LivingQuranApp() {
               (t) => t.language_name?.toLowerCase() === "english"
             ),
             urduTafsirs: allTafsirs.filter((t) => t.language_name?.toLowerCase() === "urdu"),
-            reciters: json.reciters ?? [],
+            reciters: normalizedReciters,
           });
         }
       )
@@ -257,11 +290,46 @@ export function LivingQuranApp() {
         setApiData(json);
         if (json.configured && json.verses && json.verses.length > 0) {
           setLoadedVerses(json.verses);
+          if (!json.pagination?.nextPage) {
+            void saveOfflineSurah({
+              surahId: activeSurahId,
+              verses: json.verses,
+              totalRecords: json.pagination?.totalRecords ?? json.verses.length,
+              chapterInfo: json.chapterInfo ?? null,
+              audio: json.audio ?? null,
+              credits: json.credits ?? null,
+              environment: json.environment,
+              savedAt: Date.now(),
+            });
+          }
         } else {
           setActiveAyah(1);
         }
       } catch {
-        if (!cancelled) {
+        if (cancelled) return;
+        // Seamless IndexedDB offline fallback when network is unavailable
+        const offline = await getOfflineSurah(activeSurahId);
+        if (cancelled) return;
+        if (offline && offline.verses.length > 0) {
+          setApiData({
+            configured: true,
+            provider: "quran-foundation",
+            environment: offline.environment ?? "production",
+            chapterId: activeSurahId,
+            verses: offline.verses,
+            chapterInfo: offline.chapterInfo,
+            audio: offline.audio,
+            credits: offline.credits ?? undefined,
+            pagination: {
+              currentPage: 1,
+              nextPage: null,
+              totalPages: 1,
+              totalRecords: offline.totalRecords,
+              perPage: offline.verses.length,
+            },
+          });
+          setLoadedVerses(offline.verses);
+        } else {
           setApiData({
             configured: false,
             provider: "unconfigured",
@@ -509,7 +577,7 @@ export function LivingQuranApp() {
   const totalVerses = apiData?.pagination?.totalRecords ?? seerah.ayahCount;
   const hasMorePages = Boolean(apiData?.pagination?.nextPage);
 
-  // On-demand live audio playback (no permanent bottom dock) + Lock-Screen Media Session
+  // On-demand live audio playback (Arabic + Bilingual EN/UR + Lock-Screen Media Session)
   const audio = useAudioRecitation({
     surahId: activeSurahId,
     surahTitle: seerah.title.en,
@@ -518,6 +586,9 @@ export function LivingQuranApp() {
     timestamps: apiData?.audio?.timestamps ?? [],
     totalAyahs: totalVerses,
     activeAyah,
+    audioMode: settings.audioMode,
+    enAudioVoiceId: settings.enAudioVoiceId,
+    urAudioVoiceId: settings.urAudioVoiceId,
     playbackSpeed: settings.playbackSpeed,
     autoAdvance: settings.autoAdvance,
     repeatMode: settings.repeatMode,
@@ -750,6 +821,8 @@ export function LivingQuranApp() {
                 playingSurahId={activeSurahId}
                 playingAyah={activeAyah}
                 reciterName={apiData?.audio?.reciterName ?? ""}
+                audioMode={settings.audioMode}
+                activeStep={audio.activeStep}
                 progress={audio.progress}
                 selectedVerse={selectedActionVerse}
                 isSelectedBookmarked={
@@ -857,6 +930,7 @@ export function LivingQuranApp() {
           isOpen={isSurahSheetOpen}
           activeSurahId={activeSurahId}
           savedAyahBySurah={savedAyahBySurah}
+          offlineSurahIds={offlineSurahIds}
           apiEnvironment={apiData?.environment}
           lang={lang}
           onSelectSurah={handleSelectSurah}
@@ -886,6 +960,7 @@ export function LivingQuranApp() {
           progress={audio.progress}
           ayahElapsedMs={audio.ayahElapsedMs}
           ayahDurationMs={audio.ayahDurationMs}
+          arabicAudioUrl={apiData?.audio?.audioUrl ?? ""}
           reciterName={apiData?.audio?.reciterName ?? ""}
           reciters={catalog.reciters}
           sleepTimerMode={audio.sleepTimerMode}
@@ -901,6 +976,7 @@ export function LivingQuranApp() {
           onPrev={audio.prevAyah}
           onNext={audio.nextAyah}
           onSeekWithinAyah={audio.seekWithinAyah}
+          onOfflineAudioChange={refreshOfflineSurahIds}
         />
 
         <UnderstandSheet
@@ -927,6 +1003,7 @@ export function LivingQuranApp() {
             setIsCreditsOpen(true);
           }}
           onClearProgressAndCache={handleClearProgressAndCache}
+          onOfflineSummaryChange={refreshOfflineSurahIds}
           catalog={catalog}
           sampleVerse={
             verses.find(

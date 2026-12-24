@@ -1,10 +1,23 @@
 "use client";
 
-import { useState } from "react";
-import { Check, Pause, Play, SkipBack, SkipForward } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Check, Download, Loader2, Pause, Play, SkipBack, SkipForward, Trash2, X } from "lucide-react";
 import { SheetShell } from "./SheetShell";
-import { ListRow, SegmentedControl } from "./ui/Primitives";
+import { ListRow, SectionHeading, SegmentedControl } from "./ui/Primitives";
 import { useSettings, type PlaybackSpeed, type RepeatMode } from "@/context/SettingsContext";
+import {
+  getTranslationVoiceById,
+  getVoicesForLang,
+  type AudioPlaybackMode,
+} from "@/lib/translation-audio";
+import {
+  deleteSurahAudio,
+  downloadSurahAudio,
+  formatBytes,
+  listOfflineAudioMeta,
+  type OfflineAudioKind,
+  type OfflineAudioMetaRecord,
+} from "@/lib/offline-db";
 import { getUiStrings } from "@/lib/i18n";
 import type { AyahLoopCount, AyahLoopMode, SleepTimerMode } from "@/hooks/useAudioRecitation";
 import type { ResourceOption } from "./SettingsSheet";
@@ -21,6 +34,7 @@ interface AudioSheetProps {
   progress: number;
   ayahElapsedMs: number;
   ayahDurationMs: number;
+  arabicAudioUrl: string;
   reciterName: string;
   reciters: ResourceOption[];
   sleepTimerMode: SleepTimerMode;
@@ -41,9 +55,18 @@ interface AudioSheetProps {
   onPrev: () => void;
   onNext: () => void;
   onSeekWithinAyah: (ratio: number) => void;
+  onOfflineAudioChange?: () => void;
 }
 
-type ExpandedRow = "reciter" | "speed" | "sleep" | "repeat" | null;
+type ExpandedRow =
+  | "mode"
+  | "reciter"
+  | "enVoice"
+  | "urVoice"
+  | "speed"
+  | "sleep"
+  | "repeat"
+  | null;
 
 const SPEEDS: PlaybackSpeed[] = [0.75, 1, 1.25, 1.5];
 const SLEEP_OPTIONS: SleepTimerMode[] = ["off", "15m", "30m", "45m", "end_of_surah"];
@@ -62,12 +85,6 @@ function formatCountdown(sec: number): string {
   return `${m}:${String(s).padStart(2, "0")}`;
 }
 
-/**
- * Phase 4 Audio Sheet (23-year timeline removed):
- * - Scrubber + Previous / Play-Pause / Next
- * - Collapsed rows for Reciter, Speed, Sleep timer, Repeat showing their current value
- * Token-only, 44px touch targets, zero hardcoded hex.
- */
 export function AudioSheet({
   isOpen,
   onClose,
@@ -79,6 +96,7 @@ export function AudioSheet({
   progress,
   ayahElapsedMs,
   ayahDurationMs,
+  arabicAudioUrl,
   reciterName,
   reciters,
   sleepTimerMode,
@@ -93,12 +111,30 @@ export function AudioSheet({
   onPrev,
   onNext,
   onSeekWithinAyah,
+  onOfflineAudioChange,
 }: AudioSheetProps) {
   const { settings, updateSetting } = useSettings();
   const [expanded, setExpanded] = useState<ExpandedRow>(null);
 
+  // Per-Surah offline audio download states
+  const [savedAudioMeta, setSavedAudioMeta] = useState<OfflineAudioMetaRecord[]>([]);
+  const [downloadingKind, setDownloadingKind] = useState<OfflineAudioKind | null>(null);
+  const [downloadPct, setDownloadPct] = useState(0);
+  const downloadAbortRef = useRef<AbortController | null>(null);
+
   const isUrdu = lang === "ur";
   const t = getUiStrings(lang);
+
+  const refreshSavedAudio = useCallback(async () => {
+    const all = await listOfflineAudioMeta();
+    setSavedAudioMeta(all.filter((m) => m.surahId === seerah.id));
+  }, [seerah.id]);
+
+  useEffect(() => {
+    if (isOpen) {
+      void refreshSavedAudio();
+    }
+  }, [isOpen, refreshSavedAudio]);
 
   const surahLabel = isUrdu
     ? seerah.arabicName
@@ -106,6 +142,19 @@ export function AudioSheet({
 
   const toggleRow = (row: ExpandedRow) =>
     setExpanded((prev) => (prev === row ? null : row));
+
+  const enVoices = getVoicesForLang("en");
+  const urVoices = getVoicesForLang("ur");
+  const activeEnVoice = getTranslationVoiceById("en", settings.enAudioVoiceId);
+  const activeUrVoice = getTranslationVoiceById("ur", settings.urAudioVoiceId);
+
+  const modeLabels: Record<AudioPlaybackMode, string> = {
+    arabic: t.audioModeArabic,
+    "arabic-en": t.audioModeArabicEn,
+    "arabic-ur": t.audioModeArabicUr,
+    en: t.audioModeEn,
+    ur: t.audioModeUr,
+  };
 
   const sleepValueLabel =
     sleepTimerMode === "off"
@@ -151,6 +200,56 @@ export function AudioSheet({
     }
   };
 
+  const handleDownloadTrack = async (kind: OfflineAudioKind) => {
+    if (downloadingKind) return;
+    const voiceId =
+      kind === "arabic"
+        ? String(settings.reciterId ?? 6)
+        : kind === "en"
+        ? activeEnVoice.id
+        : activeUrVoice.id;
+
+    const controller = new AbortController();
+    downloadAbortRef.current = controller;
+    setDownloadingKind(kind);
+    setDownloadPct(0);
+
+    await downloadSurahAudio({
+      surahId: seerah.id,
+      kind,
+      voiceId,
+      arabicChapterUrl: arabicAudioUrl,
+      signal: controller.signal,
+      onProgress: setDownloadPct,
+    });
+
+    setDownloadingKind(null);
+    setDownloadPct(0);
+    await refreshSavedAudio();
+    onOfflineAudioChange?.();
+  };
+
+  const handleCancelDownload = () => {
+    downloadAbortRef.current?.abort();
+    setDownloadingKind(null);
+  };
+
+  const handleDeleteTrack = async (key: string) => {
+    await deleteSurahAudio(key);
+    await refreshSavedAudio();
+    onOfflineAudioChange?.();
+  };
+
+  const findSavedTrack = (kind: OfflineAudioKind) => {
+    const voiceId =
+      kind === "arabic"
+        ? String(settings.reciterId ?? 6)
+        : kind === "en"
+        ? activeEnVoice.id
+        : activeUrVoice.id;
+    return savedAudioMeta.find((m) => m.key === `${seerah.id}:${kind}:${voiceId}`);
+  };
+
   return (
     <SheetShell
       isOpen={isOpen}
@@ -162,9 +261,10 @@ export function AudioSheet({
       subtitle={`${t.ayahWord} ${activeAyah} ${t.ofWord} ${totalAyahs}`}
       dir={isUrdu ? "rtl" : "ltr"}
       doneLabel={t.close}
+      fullHeight
     >
       <div className="space-y-6">
-        {/* Scrubber + Playback Controls (always LTR for physical media timeline) */}
+        {/* Scrubber + Playback Controls (always LTR for media timeline) */}
         <div dir="ltr" className="space-y-4">
           <div className="space-y-1.5">
             <input
@@ -216,9 +316,52 @@ export function AudioSheet({
           </div>
         </div>
 
-        {/* Collapsed Rows: Reciter, Speed, Sleep timer, Repeat */}
+        {/* Collapsed Settings Rows: Audio Mode, Arabic Reciter (all 21), EN/UR Narrators, Speed, Sleep, Repeat */}
         <div className="divide-y divide-[var(--hairline)] border-t border-b border-[var(--hairline)]">
-          {/* 1. Reciter */}
+          {/* 1. Audio Mode */}
+          <div>
+            <ListRow
+              dir={isUrdu ? "rtl" : "ltr"}
+              title={t.audioModeLabel}
+              trailing={
+                <span className="text-[13px] text-[var(--accent)] font-medium truncate max-w-[160px]">
+                  {modeLabels[settings.audioMode]}
+                </span>
+              }
+              onClick={() => toggleRow("mode")}
+            />
+            {expanded === "mode" && (
+              <div className="pb-3 space-y-1">
+                {(
+                  ["arabic", "arabic-en", "arabic-ur", "en", "ur"] as AudioPlaybackMode[]
+                ).map((modeId) => {
+                  const active = settings.audioMode === modeId;
+                  return (
+                    <button
+                      key={modeId}
+                      type="button"
+                      onClick={() => {
+                        updateSetting("audioMode", modeId);
+                        setExpanded(null);
+                      }}
+                      className={`w-full min-h-[44px] flex items-center justify-between gap-2 rounded-xl px-3 text-left text-[13.5px] transition-colors ${
+                        active
+                          ? "bg-[var(--accent-soft)] text-[var(--accent)] font-medium"
+                          : "text-[var(--text)] hover:bg-[var(--surface)]"
+                      }`}
+                    >
+                      <span className={isUrdu ? "urdu-nastaliq text-[14px]" : ""}>
+                        {modeLabels[modeId]}
+                      </span>
+                      {active && <Check className="w-4 h-4 shrink-0" />}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          {/* 2. Arabic Reciter (All 21 QF Production Reciters) */}
           <div>
             <ListRow
               dir={isUrdu ? "rtl" : "ltr"}
@@ -231,7 +374,7 @@ export function AudioSheet({
               onClick={() => toggleRow("reciter")}
             />
             {expanded === "reciter" && (
-              <div className="pb-3 space-y-1">
+              <div className="pb-3 max-h-[240px] overflow-y-auto no-scrollbar space-y-1">
                 {reciters.length === 0 ? (
                   <p className="text-[13px] text-[var(--muted)] px-1">{t.comingSoon}</p>
                 ) : (
@@ -251,7 +394,12 @@ export function AudioSheet({
                             : "text-[var(--text)] hover:bg-[var(--surface)]"
                         }`}
                       >
-                        <span className="truncate">{rec.name}</span>
+                        <div className="min-w-0">
+                          <p className="truncate">{rec.name}</p>
+                          {rec.style && (
+                            <p className="text-[11px] text-[var(--muted)] truncate">{rec.style}</p>
+                          )}
+                        </div>
                         {active && <Check className="w-4 h-4 shrink-0" />}
                       </button>
                     );
@@ -261,7 +409,91 @@ export function AudioSheet({
             )}
           </div>
 
-          {/* 2. Speed */}
+          {/* 3. English Narrator */}
+          <div>
+            <ListRow
+              dir={isUrdu ? "rtl" : "ltr"}
+              title={t.englishNarratorLabel}
+              trailing={
+                <span className="text-[13px] text-[var(--muted)] truncate max-w-[160px]">
+                  {activeEnVoice.narrator}
+                </span>
+              }
+              onClick={() => toggleRow("enVoice")}
+            />
+            {expanded === "enVoice" && (
+              <div className="pb-3 space-y-2">
+                {enVoices.map((v) => {
+                  const active = activeEnVoice.id === v.id;
+                  return (
+                    <button
+                      key={v.id}
+                      type="button"
+                      onClick={() => {
+                        updateSetting("enAudioVoiceId", v.id);
+                        setExpanded(null);
+                      }}
+                      className={`w-full min-h-[44px] flex items-center justify-between gap-2 rounded-xl px-3 text-left text-[13.5px] ${
+                        active
+                          ? "bg-[var(--accent-soft)] text-[var(--accent)] font-medium"
+                          : "text-[var(--text)] hover:bg-[var(--surface)]"
+                      }`}
+                    >
+                      <span className="truncate">{v.label}</span>
+                      {active && <Check className="w-4 h-4 shrink-0" />}
+                    </button>
+                  );
+                })}
+                <p className="px-1 text-[11.5px] leading-relaxed text-[var(--muted)]">
+                  {activeEnVoice.attributionNote}
+                </p>
+              </div>
+            )}
+          </div>
+
+          {/* 4. Urdu Narrator */}
+          <div>
+            <ListRow
+              dir={isUrdu ? "rtl" : "ltr"}
+              title={t.urduNarratorLabel}
+              trailing={
+                <span className="text-[13px] text-[var(--muted)] truncate max-w-[160px]">
+                  {activeUrVoice.narrator}
+                </span>
+              }
+              onClick={() => toggleRow("urVoice")}
+            />
+            {expanded === "urVoice" && (
+              <div className="pb-3 space-y-2">
+                {urVoices.map((v) => {
+                  const active = activeUrVoice.id === v.id;
+                  return (
+                    <button
+                      key={v.id}
+                      type="button"
+                      onClick={() => {
+                        updateSetting("urAudioVoiceId", v.id);
+                        setExpanded(null);
+                      }}
+                      className={`w-full min-h-[44px] flex items-center justify-between gap-2 rounded-xl px-3 text-left text-[13.5px] ${
+                        active
+                          ? "bg-[var(--accent-soft)] text-[var(--accent)] font-medium"
+                          : "text-[var(--text)] hover:bg-[var(--surface)]"
+                      }`}
+                    >
+                      <span className="truncate">{v.label}</span>
+                      {active && <Check className="w-4 h-4 shrink-0" />}
+                    </button>
+                  );
+                })}
+                <p className="px-1 text-[11.5px] leading-relaxed text-[var(--muted)]">
+                  {activeUrVoice.attributionNote}
+                </p>
+              </div>
+            )}
+          </div>
+
+          {/* 5. Speed */}
           <div>
             <ListRow
               dir={isUrdu ? "rtl" : "ltr"}
@@ -288,7 +520,7 @@ export function AudioSheet({
             )}
           </div>
 
-          {/* 3. Sleep Timer */}
+          {/* 6. Sleep Timer */}
           <div>
             <ListRow
               dir={isUrdu ? "rtl" : "ltr"}
@@ -332,7 +564,7 @@ export function AudioSheet({
             )}
           </div>
 
-          {/* 4. Repeat */}
+          {/* 7. Repeat */}
           <div>
             <ListRow
               dir={isUrdu ? "rtl" : "ltr"}
@@ -408,6 +640,84 @@ export function AudioSheet({
             )}
           </div>
         </div>
+
+        {/* Per-Surah Offline Audio Downloads (Arabic, English, Urdu independently) */}
+        <section dir={isUrdu ? "rtl" : "ltr"} className="space-y-2.5">
+          <SectionHeading dir={isUrdu ? "rtl" : "ltr"}>
+            {t.offlineSurahAudioLabel}
+          </SectionHeading>
+
+          <div className="divide-y divide-[var(--hairline)] border-t border-b border-[var(--hairline)]">
+            {(
+              [
+                { kind: "arabic" as OfflineAudioKind, label: t.audioModeArabic, enabled: Boolean(arabicAudioUrl) },
+                { kind: "en" as OfflineAudioKind, label: activeEnVoice.narrator, enabled: true },
+                { kind: "ur" as OfflineAudioKind, label: activeUrVoice.narrator, enabled: true },
+              ] as const
+            ).map((row) => {
+              const saved = findSavedTrack(row.kind);
+              const isBusy = downloadingKind === row.kind;
+              return (
+                <div
+                  key={row.kind}
+                  dir="ltr"
+                  className="min-h-[48px] flex items-center justify-between gap-2 py-2.5"
+                >
+                  <div className="min-w-0">
+                    <p className="text-[13.5px] font-medium text-[var(--text)] truncate">
+                      {row.label}
+                    </p>
+                    {saved && (
+                      <p className="text-[11.5px] text-[var(--muted)] tabular-nums">
+                        {t.savedOfflineLabel} · {formatBytes(saved.totalBytes)}
+                      </p>
+                    )}
+                  </div>
+
+                  {isBusy ? (
+                    <div className="flex items-center gap-2 shrink-0">
+                      <span className="text-[12px] tabular-nums text-[var(--accent)]">
+                        {downloadPct}%
+                      </span>
+                      <button
+                        type="button"
+                        onClick={handleCancelDownload}
+                        aria-label={t.cancel}
+                        className="flex h-9 w-9 items-center justify-center rounded-full border border-[var(--hairline)] text-[var(--muted)]"
+                      >
+                        <X className="w-4 h-4" />
+                      </button>
+                    </div>
+                  ) : saved ? (
+                    <button
+                      type="button"
+                      onClick={() => void handleDeleteTrack(saved.key)}
+                      aria-label={t.clearLabel}
+                      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[var(--muted)] hover:text-[var(--text)] hover:bg-[var(--surface)]"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={!row.enabled || Boolean(downloadingKind)}
+                      onClick={() => void handleDownloadTrack(row.kind)}
+                      aria-label={row.label}
+                      className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-[var(--hairline)] bg-[var(--surface)] px-3 text-[12px] font-medium text-[var(--text)] hover:border-[var(--accent-border)] disabled:opacity-40 shrink-0"
+                    >
+                      {downloadingKind === row.kind ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        <Download className="w-3.5 h-3.5 text-[var(--accent)]" />
+                      )}
+                      <span>{t.saveLabel}</span>
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </section>
       </div>
     </SheetShell>
   );

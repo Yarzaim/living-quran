@@ -14,6 +14,8 @@ import {
   X,
 } from "lucide-react";
 import { getUiStrings } from "@/lib/i18n";
+import type { AudioPlaybackMode } from "@/lib/translation-audio";
+import type { ActiveAudioStep } from "@/hooks/useAudioRecitation";
 import type { ApiVerseItem, LanguageCode } from "@/types/surah";
 
 interface ReaderBottomBarProps {
@@ -23,6 +25,8 @@ interface ReaderBottomBarProps {
   playingSurahId: number;
   playingAyah: number;
   reciterName: string;
+  audioMode: AudioPlaybackMode;
+  activeStep: ActiveAudioStep;
   progress: number;
   /** Selected ayah state (null when no ayah is tapped) */
   selectedVerse: ApiVerseItem | null;
@@ -58,6 +62,8 @@ export function ReaderBottomBar({
   playingSurahId,
   playingAyah,
   reciterName,
+  audioMode,
+  activeStep,
   progress,
   selectedVerse,
   isSelectedBookmarked,
@@ -143,10 +149,18 @@ export function ReaderBottomBar({
                   className="flex min-h-[44px] flex-1 min-w-0 items-center justify-between gap-1.5 rounded-xl px-2 text-left hover:bg-[var(--surface)] transition-colors"
                 >
                   <div className="min-w-0">
-                    <p className="text-[13px] font-semibold tabular-nums text-[var(--text)] truncate">
-                      {playingSurahId}:{playingAyah}
-                      {shortReciter ? (
-                        <span className="font-normal text-[var(--muted)]"> · {shortReciter}</span>
+                    <p className="text-[13px] font-semibold tabular-nums text-[var(--text)] truncate flex items-center gap-1.5">
+                      <span>
+                        {playingSurahId}:{playingAyah}
+                      </span>
+                      {audioMode !== "arabic" ? (
+                        <span className="rounded px-1 py-0.5 text-[10px] font-medium bg-[var(--accent-soft)] text-[var(--accent)]">
+                          {activeStep === "en" ? "EN" : activeStep === "ur" ? "UR" : "AR"}
+                        </span>
+                      ) : shortReciter ? (
+                        <span className="font-normal text-[var(--muted)] truncate">
+                          · {shortReciter}
+                        </span>
                       ) : null}
                     </p>
                   </div>

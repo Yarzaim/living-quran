@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Check, Search } from "lucide-react";
+import { Check, Download, Search } from "lucide-react";
 import { SheetShell } from "./SheetShell";
 import { SegmentedControl } from "./ui/Primitives";
 import { QURAN_JUZ_INDEX, QURAN_SURAH_INDEX, QURAN_SURAH_MAP } from "@/data/quran-index";
@@ -14,6 +14,7 @@ interface SurahPickerSheetProps {
   isOpen: boolean;
   activeSurahId: number;
   savedAyahBySurah: Record<number, number>;
+  offlineSurahIds?: number[];
   apiEnvironment?: "production" | "prelive";
   lang: LanguageCode;
   onSelectSurah: (id: number) => void;
@@ -32,6 +33,7 @@ export function SurahPickerSheet({
   isOpen,
   activeSurahId,
   savedAyahBySurah,
+  offlineSurahIds = [],
   apiEnvironment,
   lang,
   onSelectSurah,
@@ -43,6 +45,7 @@ export function SurahPickerSheet({
   const t = getUiStrings(lang);
   const isUrdu = lang === "ur";
   const isPrelive = apiEnvironment === "prelive";
+  const offlineSet = useMemo(() => new Set(offlineSurahIds), [offlineSurahIds]);
 
   const filteredSurahs = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -191,6 +194,15 @@ export function SurahPickerSheet({
                   </div>
 
                   <div className="flex items-center gap-2 shrink-0">
+                    {offlineSet.has(s.id) && !isUnavailable && (
+                      <span
+                        title={t.savedOfflineLabel}
+                        aria-label={t.savedOfflineLabel}
+                        className="text-[var(--accent)] opacity-80"
+                      >
+                        <Download className="w-3.5 h-3.5" />
+                      </span>
+                    )}
                     {!isUrdu && (
                       <span
                         dir="rtl"

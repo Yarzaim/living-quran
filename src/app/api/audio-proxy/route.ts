@@ -1,13 +1,19 @@
 import { NextResponse } from "next/server";
+import { ALLOWED_TRANSLATION_AUDIO_HOSTS } from "@/lib/translation-audio";
 
-const QF_ALLOWED_AUDIO_HOSTS = new Set(["download.quranicaudio.com"]);
+const ALLOWED_AUDIO_HOSTS = new Set<string>([
+  "download.quranicaudio.com",
+  ...ALLOWED_TRANSLATION_AUDIO_HOSTS,
+]);
+
+const MAX_ALLOWLISTED_REDIRECTS = 2;
 
 function isAllowedAudioUrl(raw: string): URL | null {
   try {
     const parsed = new URL(raw);
     if (parsed.protocol !== "https:") return null;
 
-    if (QF_ALLOWED_AUDIO_HOSTS.has(parsed.hostname)) {
+    if (ALLOWED_AUDIO_HOSTS.has(parsed.hostname)) {
       return parsed;
     }
 
@@ -29,10 +35,10 @@ export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const rawTarget = searchParams.get("url")?.trim() ?? "";
 
-  const targetUrl = isAllowedAudioUrl(rawTarget);
-  if (!targetUrl) {
+  let currentUrl = isAllowedAudioUrl(rawTarget);
+  if (!currentUrl) {
     return NextResponse.json(
-      { error: "Audio URL hostname is not on the Quran Foundation allowlist." },
+      { error: "Audio URL hostname is not on the verified allowlist." },
       { status: 403 }
     );
   }
@@ -47,12 +53,42 @@ export async function GET(request: Request) {
   }
 
   try {
-    const upstream = await fetch(targetUrl.toString(), {
-      method: "GET",
-      headers: upstreamHeaders,
-      cache: "no-store",
-      redirect: "error",
-    });
+    let upstream: Response | null = null;
+
+    for (let hop = 0; hop <= MAX_ALLOWLISTED_REDIRECTS; hop += 1) {
+      upstream = await fetch(currentUrl.toString(), {
+        method: "GET",
+        headers: upstreamHeaders,
+        cache: "no-store",
+        redirect: "manual",
+      });
+
+      if (
+        upstream.status >= 300 &&
+        upstream.status < 400 &&
+        upstream.headers.get("location")
+      ) {
+        const nextRaw = new URL(
+          upstream.headers.get("location")!,
+          currentUrl
+        ).toString();
+        const nextAllowed = isAllowedAudioUrl(nextRaw);
+        if (!nextAllowed) {
+          return NextResponse.json(
+            { error: "Upstream redirect target is not on the verified allowlist." },
+            { status: 403 }
+          );
+        }
+        currentUrl = nextAllowed;
+        continue;
+      }
+
+      break;
+    }
+
+    if (!upstream) {
+      return NextResponse.json({ error: "No upstream response." }, { status: 502 });
+    }
 
     if (!upstream.ok && upstream.status !== 206) {
       return NextResponse.json(
@@ -61,11 +97,16 @@ export async function GET(request: Request) {
       );
     }
 
+    const contentType = (upstream.headers.get("content-type") ?? "").toLowerCase();
+    if (!contentType.startsWith("audio/") && !contentType.includes("octet-stream")) {
+      return NextResponse.json(
+        { error: "Upstream response is not an audio stream." },
+        { status: 403 }
+      );
+    }
+
     const responseHeaders = new Headers();
-    responseHeaders.set(
-      "Content-Type",
-      upstream.headers.get("content-type") ?? "audio/mpeg"
-    );
+    responseHeaders.set("Content-Type", upstream.headers.get("content-type") ?? "audio/mpeg");
     responseHeaders.set("Accept-Ranges", upstream.headers.get("accept-ranges") ?? "bytes");
     responseHeaders.set("Cache-Control", "public, max-age=86400, stale-while-revalidate=3600");
 
@@ -81,7 +122,7 @@ export async function GET(request: Request) {
     });
   } catch {
     return NextResponse.json(
-      { error: "Unable to stream audio from Quran Foundation CDN." },
+      { error: "Unable to stream audio from verified CDN." },
       { status: 502 }
     );
   }

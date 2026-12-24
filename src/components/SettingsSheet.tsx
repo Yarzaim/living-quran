@@ -1,7 +1,7 @@
 "use client";
 
-import { useRef, useState } from "react";
-import { Check, Download, RotateCcw, Trash2, Upload } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Check, Download, HardDrive, Loader2, RotateCcw, Trash2, Upload, X } from "lucide-react";
 import { SheetShell } from "./SheetShell";
 import { ListRow, SectionHeading, SegmentedControl } from "./ui/Primitives";
 import {
@@ -13,6 +13,13 @@ import {
 import { useBookmarks, type BookmarkRecord } from "@/context/BookmarksContext";
 import { useJournal, type JournalEntry } from "@/context/JournalContext";
 import { useProgress, type ReadingProgressState } from "@/context/ProgressContext";
+import {
+  clearAllOfflineData,
+  downloadAllSurahsText,
+  formatBytes,
+  getOfflineStorageSummary,
+  type OfflineStorageSummary,
+} from "@/lib/offline-db";
 import { getUiStrings } from "@/lib/i18n";
 import type { ApiVerseItem, DataProvider, LanguageCode } from "@/types/surah";
 
@@ -37,6 +44,7 @@ interface SettingsSheetProps {
   onClose: () => void;
   onOpenCredits: () => void;
   onClearProgressAndCache: () => void;
+  onOfflineSummaryChange?: () => void;
   catalog: ResourcesCatalog;
   sampleVerse?: ApiVerseItem;
   provider: DataProvider;
@@ -62,10 +70,9 @@ export function SettingsSheet({
   onClose,
   onOpenCredits,
   onClearProgressAndCache,
+  onOfflineSummaryChange,
   catalog,
-  onClearProgressAndCache: _unused,
 }: SettingsSheetProps) {
-  void _unused;
   const { settings, updateSetting, resetSettings } = useSettings();
   const { bookmarks, lastRead, replaceAllBookmarks, replaceLastRead } = useBookmarks();
   const { entries: journalEntries, replaceAllEntries } = useJournal();
@@ -77,6 +84,60 @@ export function SettingsSheet({
   const [clearedToast, setClearedToast] = useState(false);
   const [backupNotice, setBackupNotice] = useState<string | null>(null);
   const importInputRef = useRef<HTMLInputElement | null>(null);
+
+  // Offline 114-Surah text pack state
+  const [offlineSummary, setOfflineSummary] = useState<OfflineStorageSummary | null>(null);
+  const [isDownloadingAll, setIsDownloadingAll] = useState(false);
+  const [downloadProgress, setDownloadProgress] = useState<{ done: number; total: number }>({
+    done: 0,
+    total: 114,
+  });
+  const downloadAbortRef = useRef<AbortController | null>(null);
+
+  const refreshOfflineSummary = useCallback(async () => {
+    const summary = await getOfflineStorageSummary();
+    setOfflineSummary(summary);
+    setDownloadProgress({ done: summary.savedSurahIds.length, total: 114 });
+  }, []);
+
+  useEffect(() => {
+    if (isOpen) {
+      void refreshOfflineSummary();
+    }
+  }, [isOpen, refreshOfflineSummary]);
+
+  const handleDownloadAllText = async () => {
+    if (isDownloadingAll) return;
+    const controller = new AbortController();
+    downloadAbortRef.current = controller;
+    setIsDownloadingAll(true);
+    try {
+      await downloadAllSurahsText({
+        enTrId: settings.enTranslationId,
+        urTrId: settings.urTranslationId,
+        enTafsirId: settings.enTafsirId,
+        urTafsirId: settings.urTafsirId,
+        reciterId: settings.reciterId,
+        signal: controller.signal,
+        onProgress: (done, total) => setDownloadProgress({ done, total }),
+      });
+    } finally {
+      setIsDownloadingAll(false);
+      await refreshOfflineSummary();
+      onOfflineSummaryChange?.();
+    }
+  };
+
+  const handleCancelDownloadAll = () => {
+    downloadAbortRef.current?.abort();
+    setIsDownloadingAll(false);
+  };
+
+  const handleClearOfflineOnly = async () => {
+    await clearAllOfflineData();
+    await refreshOfflineSummary();
+    onOfflineSummaryChange?.();
+  };
 
   const lang = settings.lang;
   const isUrdu = lang === "ur";
@@ -398,11 +459,97 @@ export function SettingsSheet({
             </div>
           </section>
 
-          {/* GROUP 3: YOUR DATA (No Offline section) */}
+          {/* GROUP 3: YOUR DATA (Backup + 114-Surah Offline Text Pack + Storage) */}
           <section className="space-y-4">
             <SectionHeading dir={isUrdu ? "rtl" : "ltr"}>
               {t.settingsGroupData}
             </SectionHeading>
+
+            {/* Offline 114-Surah Text Pack */}
+            <div className="rounded-2xl border border-[var(--hairline)] bg-[var(--surface)] p-4 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <span
+                  className={
+                    isUrdu
+                      ? "urdu-nastaliq text-[14px] font-medium text-[var(--text)]"
+                      : "text-[14px] font-medium text-[var(--text)]"
+                  }
+                >
+                  {t.offlineTextPackLabel}
+                </span>
+                <bdi dir="ltr" className="font-sans text-[12.5px] tabular-nums text-[var(--accent)]">
+                  {downloadProgress.done} / {downloadProgress.total}
+                </bdi>
+              </div>
+
+              {(isDownloadingAll || downloadProgress.done > 0) && (
+                <div dir="ltr" className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--track)]">
+                  <div
+                    className="h-full rounded-full bg-[var(--accent)] transition-[width] duration-200"
+                    style={{
+                      width: `${Math.min(
+                        100,
+                        Math.round((downloadProgress.done / Math.max(1, downloadProgress.total)) * 100)
+                      )}%`,
+                    }}
+                  />
+                </div>
+              )}
+
+              {offlineSummary && offlineSummary.estimatedUsageBytes !== null && (
+                <div className="flex items-center justify-between text-[12px] text-[var(--muted)]">
+                  <span className="inline-flex items-center gap-1.5">
+                    <HardDrive className="w-3.5 h-3.5" />
+                    <span>{t.storageUsedLabel}</span>
+                  </span>
+                  <bdi dir="ltr" className="font-sans tabular-nums">
+                    {formatBytes(offlineSummary.estimatedUsageBytes)}
+                  </bdi>
+                </div>
+              )}
+
+              <div dir="ltr" className="flex items-center gap-2">
+                {isDownloadingAll ? (
+                  <button
+                    type="button"
+                    onClick={handleCancelDownloadAll}
+                    className="flex-1 min-h-[44px] inline-flex items-center justify-center gap-2 rounded-xl border border-[var(--accent-border)] bg-[var(--accent-soft)] px-3 text-[13px] font-medium text-[var(--accent)]"
+                  >
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <span>
+                      {t.downloadingSurahs} ({downloadProgress.done}/114)
+                    </span>
+                    <X className="w-4 h-4" />
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={downloadProgress.done >= 114}
+                    onClick={() => void handleDownloadAllText()}
+                    className="flex-1 min-h-[44px] inline-flex items-center justify-center gap-2 rounded-xl bg-[var(--accent)] px-3 text-[13px] font-semibold text-[var(--accent-ink)] disabled:opacity-50"
+                  >
+                    <Download className="w-4 h-4" />
+                    <span>
+                      {downloadProgress.done >= 114 ? t.savedOfflineLabel : t.downloadAll114}
+                    </span>
+                  </button>
+                )}
+
+                {((offlineSummary?.savedSurahIds.length ?? 0) > 0 ||
+                  (offlineSummary?.audioSurahIds.length ?? 0) > 0) &&
+                  !isDownloadingAll && (
+                    <button
+                      type="button"
+                      onClick={() => void handleClearOfflineOnly()}
+                      aria-label={t.clearOfflineData}
+                      title={t.clearOfflineData}
+                      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[var(--hairline)] bg-[var(--surface-elevated)] text-[var(--muted)] hover:text-[var(--text)]"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  )}
+              </div>
+            </div>
 
             <div dir="ltr" className="grid grid-cols-2 gap-2">
               <button

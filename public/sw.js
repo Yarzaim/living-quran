@@ -1,6 +1,7 @@
 const SHELL_CACHE = "living-quran-shell-v1";
 const API_CACHE = "living-quran-api-v1";
-const ACTIVE_CACHES = new Set([SHELL_CACHE, API_CACHE]);
+const AUDIO_CACHE = "living-quran-audio-v1";
+const ACTIVE_CACHES = new Set([SHELL_CACHE, API_CACHE, AUDIO_CACHE]);
 
 const PRECACHE_URLS = [
   "/",
@@ -44,8 +45,9 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
 
-  // Never cache audio proxy streams or ephemeral search queries
+  // Never intercept Range streaming requests (206 Partial Content) or ephemeral search queries
   if (
+    request.headers.has("range") ||
     url.pathname.startsWith("/api/audio-proxy") ||
     url.pathname.startsWith("/api/search")
   ) {

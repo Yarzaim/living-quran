@@ -2,11 +2,17 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { PlaybackSpeed, RepeatMode } from "@/context/SettingsContext";
+import {
+  getTranslationVoiceById,
+  type AudioPlaybackMode,
+} from "@/lib/translation-audio";
+import { matchCachedAudioObjectUrl } from "@/lib/offline-db";
 import type { AyahTimestamp } from "@/types/surah";
 
 export type SleepTimerMode = "off" | "15m" | "30m" | "45m" | "end_of_surah";
 export type AyahLoopMode = "off" | "ayah" | "range";
 export type AyahLoopCount = 3 | 5 | 0; // 0 = infinite
+export type ActiveAudioStep = "arabic" | "en" | "ur";
 
 interface UseAudioRecitationOptions {
   surahId: number;
@@ -16,6 +22,9 @@ interface UseAudioRecitationOptions {
   timestamps: AyahTimestamp[];
   totalAyahs: number;
   activeAyah: number;
+  audioMode: AudioPlaybackMode;
+  enAudioVoiceId: string;
+  urAudioVoiceId: string;
   playbackSpeed: PlaybackSpeed;
   autoAdvance: boolean;
   repeatMode: RepeatMode;
@@ -26,6 +35,7 @@ export interface AudioRecitationState {
   isPlaying: boolean;
   isSessionActive: boolean;
   isSimulated: boolean;
+  activeStep: ActiveAudioStep;
   progress: number;
   ayahElapsedMs: number;
   ayahDurationMs: number;
@@ -71,18 +81,24 @@ export function useAudioRecitation({
   timestamps,
   totalAyahs,
   activeAyah,
+  audioMode,
+  enAudioVoiceId,
+  urAudioVoiceId,
   playbackSpeed,
   autoAdvance,
   repeatMode,
   onAyahChange,
 }: UseAudioRecitationOptions): AudioRecitationState {
   const audioRef = useRef<HTMLAudioElement | null>(null);
-  const simIntervalRef = useRef<number | null>(null);
+  const preloadAudioRef = useRef<HTMLAudioElement | null>(null);
+  const activeObjectUrlRef = useRef<string | null>(null);
+  const loadedSourceKeyRef = useRef<string>("");
   const pendingSeekSecRef = useRef<number | null>(null);
-  const loadedUrlRef = useRef<string>("");
+  const generationRef = useRef<number>(0);
 
   const [isPlaying, setIsPlaying] = useState(false);
   const [isSessionActive, setIsSessionActive] = useState(false);
+  const [activeStep, setActiveStep] = useState<ActiveAudioStep>("arabic");
   const [progress, setProgress] = useState(0);
   const [ayahElapsedMs, setAyahElapsedMs] = useState(0);
   const [ayahDurationMs, setAyahDurationMs] = useState(0);
@@ -98,8 +114,14 @@ export function useAudioRecitation({
   const [loopTargetCount, setLoopTargetCount] = useState<AyahLoopCount>(3);
   const [loopCurrentPass, setLoopCurrentPass] = useState<number>(1);
 
-  // Fresh refs for audio event handlers
+  // Fresh refs for event handlers
+  const surahIdRef = useRef(surahId);
+  const audioUrlRef = useRef(audioUrl);
   const activeAyahRef = useRef(activeAyah);
+  const activeStepRef = useRef<ActiveAudioStep>("arabic");
+  const audioModeRef = useRef(audioMode);
+  const enVoiceIdRef = useRef(enAudioVoiceId);
+  const urVoiceIdRef = useRef(urAudioVoiceId);
   const timestampsRef = useRef(timestamps);
   const totalAyahsRef = useRef(totalAyahs);
   const autoAdvanceRef = useRef(autoAdvance);
@@ -114,8 +136,23 @@ export function useAudioRecitation({
   const loopCurrentPassRef = useRef(loopCurrentPass);
 
   useEffect(() => {
+    surahIdRef.current = surahId;
+  }, [surahId]);
+  useEffect(() => {
+    audioUrlRef.current = audioUrl;
+  }, [audioUrl]);
+  useEffect(() => {
     activeAyahRef.current = activeAyah;
   }, [activeAyah]);
+  useEffect(() => {
+    audioModeRef.current = audioMode;
+  }, [audioMode]);
+  useEffect(() => {
+    enVoiceIdRef.current = enAudioVoiceId;
+  }, [enAudioVoiceId]);
+  useEffect(() => {
+    urVoiceIdRef.current = urAudioVoiceId;
+  }, [urAudioVoiceId]);
   useEffect(() => {
     timestampsRef.current = timestamps;
   }, [timestamps]);
@@ -156,14 +193,9 @@ export function useAudioRecitation({
     }
   }, [playbackSpeed]);
 
-  const isSimulated = !audioUrl;
-
-  const stopSimulatedTimer = useCallback(() => {
-    if (simIntervalRef.current !== null) {
-      window.clearInterval(simIntervalRef.current);
-      simIntervalRef.current = null;
-    }
-  }, []);
+  const isSimulated =
+    (audioMode === "arabic" || audioMode === "arabic-en" || audioMode === "arabic-ur") &&
+    !audioUrl;
 
   const getTimestampForAyah = useCallback((ayahNumber: number): AyahTimestamp | undefined => {
     return timestampsRef.current.find((t) => t.ayahNumber === ayahNumber);
@@ -172,19 +204,244 @@ export function useAudioRecitation({
   const ensureAudioElement = useCallback((): HTMLAudioElement => {
     if (!audioRef.current) {
       const el = new Audio();
-      el.preload = "metadata";
+      el.preload = "auto";
       audioRef.current = el;
     }
     return audioRef.current;
   }, []);
 
-  // Reset session, sleep timer & loop when Surah changes
+  const revokeActiveObjectUrl = useCallback(() => {
+    if (activeObjectUrlRef.current) {
+      URL.revokeObjectURL(activeObjectUrlRef.current);
+      activeObjectUrlRef.current = null;
+    }
+  }, []);
+
+  const getTranslationUrlForAyah = useCallback(
+    (lang: "en" | "ur", sId: number, ayahNum: number): string => {
+      const voiceId = lang === "en" ? enVoiceIdRef.current : urVoiceIdRef.current;
+      const voice = getTranslationVoiceById(lang, voiceId);
+      return voice.getAyahAudioUrl(sId, ayahNum);
+    },
+    []
+  );
+
+  const preloadNextClip = useCallback(
+    (step: ActiveAudioStep, ayahNum: number) => {
+      const mode = audioModeRef.current;
+      const sId = surahIdRef.current;
+      const total = totalAyahsRef.current;
+      let nextUrl: string | null = null;
+
+      if (step === "arabic") {
+        if (mode === "arabic-en") nextUrl = getTranslationUrlForAyah("en", sId, ayahNum);
+        else if (mode === "arabic-ur") nextUrl = getTranslationUrlForAyah("ur", sId, ayahNum);
+      } else if (ayahNum < total) {
+        if (mode === "en") nextUrl = getTranslationUrlForAyah("en", sId, ayahNum + 1);
+        else if (mode === "ur") nextUrl = getTranslationUrlForAyah("ur", sId, ayahNum + 1);
+      }
+
+      if (!nextUrl) return;
+      if (!preloadAudioRef.current) {
+        preloadAudioRef.current = new Audio();
+        preloadAudioRef.current.preload = "auto";
+      }
+      if (preloadAudioRef.current.src !== nextUrl) {
+        preloadAudioRef.current.src = nextUrl;
+        preloadAudioRef.current.load();
+      }
+    },
+    [getTranslationUrlForAyah]
+  );
+
+  /**
+   * Loads & plays a specific (ayahNumber, step) on the single reused <audio> element,
+   * checking Cache Storage first and guarding against stale async completions via generationRef.
+   */
+  const playStep = useCallback(
+    async (ayahNumber: number, step: ActiveAudioStep, gen: number) => {
+      const el = ensureAudioElement();
+      activeStepRef.current = step;
+      setActiveStep(step);
+
+      const rawUrl =
+        step === "arabic"
+          ? audioUrlRef.current
+          : getTranslationUrlForAyah(step, surahIdRef.current, ayahNumber);
+
+      if (!rawUrl) {
+        setIsPlaying(false);
+        return;
+      }
+
+      const sourceKey = `${step}:${rawUrl}`;
+      const ts = step === "arabic" ? getTimestampForAyah(ayahNumber) : undefined;
+      const seekSec = step === "arabic" && ts ? ts.timestampFrom / 1000 : 0;
+
+      if (loadedSourceKeyRef.current !== sourceKey) {
+        el.pause();
+        const cachedObjUrl = await matchCachedAudioObjectUrl(rawUrl);
+        if (generationRef.current !== gen) {
+          if (cachedObjUrl) URL.revokeObjectURL(cachedObjUrl);
+          return;
+        }
+        revokeActiveObjectUrl();
+        if (cachedObjUrl) {
+          activeObjectUrlRef.current = cachedObjUrl;
+          el.src = cachedObjUrl;
+        } else {
+          el.src = rawUrl;
+        }
+        loadedSourceKeyRef.current = sourceKey;
+        pendingSeekSecRef.current = seekSec;
+        el.playbackRate = playbackSpeedRef.current;
+        el.volume = 1;
+        el.load();
+      } else {
+        if (el.readyState >= 1) {
+          el.currentTime = seekSec;
+          pendingSeekSecRef.current = null;
+        } else {
+          pendingSeekSecRef.current = seekSec;
+        }
+        el.playbackRate = playbackSpeedRef.current;
+      }
+
+      setProgress(0);
+      setAyahElapsedMs(0);
+      setAyahDurationMs(ts && ts.timestampTo > ts.timestampFrom ? ts.timestampTo - ts.timestampFrom : 0);
+
+      preloadNextClip(step, ayahNumber);
+
+      try {
+        await el.play();
+        if (generationRef.current === gen) {
+          setIsPlaying(true);
+        }
+      } catch {
+        if (generationRef.current === gen) {
+          setIsPlaying(false);
+        }
+      }
+    },
+    [ensureAudioElement, getTimestampForAyah, getTranslationUrlForAyah, preloadNextClip, revokeActiveObjectUrl]
+  );
+
+  const initialStepForMode = useCallback((mode: AudioPlaybackMode): ActiveAudioStep => {
+    if (mode === "en") return "en";
+    if (mode === "ur") return "ur";
+    return "arabic";
+  }, []);
+
+  /**
+   * Handles completion of a full ayah cycle (Arabic + optional translation).
+   * Respects Ayah Loop/Range, Repeat Mode, Auto-Advance, and End-of-Surah Sleep Timer.
+   */
+  const completeAyahCycle = useCallback(
+    (completedAyah: number) => {
+      const el = audioRef.current;
+      const mode = audioModeRef.current;
+      const firstStep = initialStepForMode(mode);
+      const lMode = loopModeRef.current;
+
+      // 1. Check Ayah Loop / Range
+      if (lMode === "ayah" || lMode === "range") {
+        const startAyah = lMode === "ayah" ? completedAyah : loopFromRef.current;
+        const endAyah = lMode === "ayah" ? completedAyah : loopToRef.current;
+
+        if (completedAyah < endAyah) {
+          const nextNum = completedAyah + 1;
+          activeAyahRef.current = nextNum;
+          onAyahChangeRef.current(nextNum);
+          const gen = ++generationRef.current;
+          void playStep(nextNum, firstStep, gen);
+          return;
+        }
+
+        const target = loopTargetCountRef.current;
+        const pass = loopCurrentPassRef.current;
+        if (target === 0 || pass < target) {
+          const nextPass = pass + 1;
+          loopCurrentPassRef.current = nextPass;
+          setLoopCurrentPass(nextPass);
+          activeAyahRef.current = startAyah;
+          onAyahChangeRef.current(startAyah);
+          const gen = ++generationRef.current;
+          void playStep(startAyah, firstStep, gen);
+          return;
+        }
+
+        setLoopMode("off");
+        setLoopCurrentPass(1);
+        el?.pause();
+        setIsPlaying(false);
+        setProgress(1);
+        return;
+      }
+
+      // 2. Single-ayah repeat
+      if (repeatModeRef.current === "ayah") {
+        const gen = ++generationRef.current;
+        void playStep(completedAyah, firstStep, gen);
+        return;
+      }
+
+      // 3. Auto-advance off
+      if (!autoAdvanceRef.current) {
+        el?.pause();
+        setIsPlaying(false);
+        setProgress(1);
+        return;
+      }
+
+      // 4. Advance to next ayah
+      if (completedAyah < totalAyahsRef.current) {
+        const nextNum = completedAyah + 1;
+        activeAyahRef.current = nextNum;
+        onAyahChangeRef.current(nextNum);
+        const gen = ++generationRef.current;
+        if (mode === "arabic" && activeStepRef.current === "arabic") {
+          // Seamless continuous chapter playback in Arabic-only mode
+          setProgress(0);
+          return;
+        }
+        void playStep(nextNum, firstStep, gen);
+        return;
+      }
+
+      // 5. Reached end of Surah
+      if (sleepTimerModeRef.current === "end_of_surah") {
+        el?.pause();
+        setIsPlaying(false);
+        setSleepTimerMode("off");
+        setSleepRemainingSec(null);
+        setProgress(1);
+        return;
+      }
+
+      if (repeatModeRef.current === "surah") {
+        activeAyahRef.current = 1;
+        onAyahChangeRef.current(1);
+        const gen = ++generationRef.current;
+        void playStep(1, firstStep, gen);
+        return;
+      }
+
+      el?.pause();
+      setIsPlaying(false);
+      setProgress(1);
+    },
+    [initialStepForMode, playStep]
+  );
+
+  // Reset session when Surah changes
   useEffect(() => {
-    stopSimulatedTimer();
+    generationRef.current += 1;
     if (audioRef.current) {
       audioRef.current.pause();
       audioRef.current.volume = 1;
     }
+    loadedSourceKeyRef.current = "";
     pendingSeekSecRef.current = null;
     setIsPlaying(false);
     setIsSessionActive(false);
@@ -195,12 +452,24 @@ export function useAudioRecitation({
     setLoopFrom(1);
     setLoopTo(Math.min(3, totalAyahs));
     setLoopCurrentPass(1);
-  }, [surahId, stopSimulatedTimer, totalAyahs]);
+  }, [surahId, totalAyahs]);
 
-  // Sleep Timer countdown + smooth 3-second volume fade-out before pausing
+  // Restart active ayah cleanly when Audio Mode, Narrator, or Reciter URL changes mid-playback
+  useEffect(() => {
+    if (!isSessionActive) return;
+    const gen = ++generationRef.current;
+    loadedSourceKeyRef.current = "";
+    if (isPlaying) {
+      void playStep(activeAyahRef.current, initialStepForMode(audioMode), gen);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [audioMode, enAudioVoiceId, urAudioVoiceId, audioUrl]);
+
+  // Sleep Timer countdown + smooth 3-second volume fade-out
   useEffect(() => {
     if (!isPlaying || sleepRemainingSec === null) return;
     if (sleepRemainingSec <= 0) {
+      generationRef.current += 1;
       if (audioRef.current) {
         audioRef.current.pause();
         audioRef.current.volume = 1;
@@ -268,32 +537,8 @@ export function useAudioRecitation({
     []
   );
 
-  // Update audio source when audioUrl changes
+  // Attach HTMLAudioElement listeners once
   useEffect(() => {
-    if (!audioUrl) return;
-    const el = ensureAudioElement();
-    if (loadedUrlRef.current === audioUrl) return;
-
-    const wasPlaying = isPlaying;
-    loadedUrlRef.current = audioUrl;
-    el.src = audioUrl;
-    el.playbackRate = playbackSpeedRef.current;
-    el.volume = 1;
-    el.load();
-
-    if (wasPlaying) {
-      const ts = getTimestampForAyah(activeAyahRef.current);
-      pendingSeekSecRef.current = ts ? ts.timestampFrom / 1000 : 0;
-      const playPromise = el.play();
-      if (playPromise) {
-        playPromise.catch(() => setIsPlaying(false));
-      }
-    }
-  }, [audioUrl, ensureAudioElement, getTimestampForAyah, isPlaying]);
-
-  // Attach HTMLAudioElement listeners
-  useEffect(() => {
-    if (!audioUrl) return;
     const el = ensureAudioElement();
 
     const handleLoadedMetadata = () => {
@@ -309,122 +554,68 @@ export function useAudioRecitation({
     };
 
     const handleTimeUpdate = () => {
-      const currentMs = el.currentTime * 1000;
+      const step = activeStepRef.current;
+      const mode = audioModeRef.current;
       const currentAyah = activeAyahRef.current;
-      const ts = getTimestampForAyah(currentAyah);
 
-      if (ts && ts.timestampTo > ts.timestampFrom) {
-        const span = ts.timestampTo - ts.timestampFrom;
-        const elapsed = Math.min(span, Math.max(0, currentMs - ts.timestampFrom));
-        const ratio = Math.min(1, Math.max(0, elapsed / span));
-        setProgress(ratio);
-        setAyahElapsedMs(elapsed);
-        setAyahDurationMs(span);
+      if (step === "arabic") {
+        const currentMs = el.currentTime * 1000;
+        const ts = getTimestampForAyah(currentAyah);
+        if (ts && ts.timestampTo > ts.timestampFrom) {
+          const span = ts.timestampTo - ts.timestampFrom;
+          const elapsed = Math.min(span, Math.max(0, currentMs - ts.timestampFrom));
+          setProgress(Math.min(1, Math.max(0, elapsed / span)));
+          setAyahElapsedMs(elapsed);
+          setAyahDurationMs(span);
 
-        if (currentMs >= ts.timestampTo - 45) {
-          // 1. Check Ayah Loop (Reflection / Hifz)
-          const lMode = loopModeRef.current;
-          if (lMode === "ayah" || lMode === "range") {
-            const startAyah = lMode === "ayah" ? currentAyah : loopFromRef.current;
-            const endAyah = lMode === "ayah" ? currentAyah : loopToRef.current;
-
-            if (currentAyah < endAyah) {
-              const nextNum = currentAyah + 1;
-              activeAyahRef.current = nextNum;
-              onAyahChangeRef.current(nextNum);
-              setProgress(0);
+          // Accurate ayah boundary slice (50ms buffer prevents bleed into next Arabic verse)
+          if (currentMs >= ts.timestampTo - 50) {
+            if (mode === "arabic-en" || mode === "arabic-ur") {
+              el.pause();
+              const nextStep: ActiveAudioStep = mode === "arabic-en" ? "en" : "ur";
+              const gen = ++generationRef.current;
+              void playStep(currentAyah, nextStep, gen);
               return;
             }
-
-            // Reached end of loop pass
-            const target = loopTargetCountRef.current;
-            const pass = loopCurrentPassRef.current;
-            if (target === 0 || pass < target) {
-              const nextPass = pass + 1;
-              loopCurrentPassRef.current = nextPass;
-              setLoopCurrentPass(nextPass);
-              const startTs = getTimestampForAyah(startAyah);
-              activeAyahRef.current = startAyah;
-              onAyahChangeRef.current(startAyah);
-              el.currentTime = startTs ? startTs.timestampFrom / 1000 : 0;
-              setProgress(0);
-              return;
-            }
-
-            // Completed requested finite loop count: turn off loop cleanly & pause
-            setLoopMode("off");
-            setLoopCurrentPass(1);
-            el.pause();
-            setIsPlaying(false);
-            setProgress(1);
-            return;
+            completeAyahCycle(currentAyah);
           }
-
-          // 2. Standard Repeat / Auto-advance / End-of-Surah Sleep Timer
-          if (repeatModeRef.current === "ayah") {
-            el.currentTime = ts.timestampFrom / 1000;
-            setProgress(0);
-            return;
-          }
-          if (!autoAdvanceRef.current) {
-            el.pause();
-            setIsPlaying(false);
-            setProgress(1);
-            return;
-          }
-          if (currentAyah < totalAyahsRef.current) {
-            const nextAyahNum = currentAyah + 1;
-            activeAyahRef.current = nextAyahNum;
-            onAyahChangeRef.current(nextAyahNum);
-            setProgress(0);
-          } else if (sleepTimerModeRef.current === "end_of_surah") {
-            el.pause();
-            setIsPlaying(false);
-            setSleepTimerMode("off");
-            setSleepRemainingSec(null);
-            setProgress(1);
-          } else if (repeatModeRef.current === "surah") {
-            const firstTs = getTimestampForAyah(1);
-            activeAyahRef.current = 1;
-            onAyahChangeRef.current(1);
-            el.currentTime = firstTs ? firstTs.timestampFrom / 1000 : 0;
-            setProgress(0);
-          } else {
-            el.pause();
-            setIsPlaying(false);
-            setProgress(1);
-          }
+        } else if (Number.isFinite(el.duration) && el.duration > 0) {
+          setProgress(Math.min(1, Math.max(0, el.currentTime / el.duration)));
+          setAyahElapsedMs(el.currentTime * 1000);
+          setAyahDurationMs(el.duration * 1000);
         }
-      } else if (Number.isFinite(el.duration) && el.duration > 0) {
-        setProgress(Math.min(1, Math.max(0, el.currentTime / el.duration)));
+      } else {
+        // Translation ayah MP3 (each file is exactly one ayah)
+        if (Number.isFinite(el.duration) && el.duration > 0) {
+          setProgress(Math.min(1, Math.max(0, el.currentTime / el.duration)));
+          setAyahElapsedMs(el.currentTime * 1000);
+          setAyahDurationMs(el.duration * 1000);
+        }
       }
     };
 
     const handleEnded = () => {
-      if (sleepTimerModeRef.current === "end_of_surah") {
-        setIsPlaying(false);
-        setSleepTimerMode("off");
-        setSleepRemainingSec(null);
-        setProgress(1);
+      const step = activeStepRef.current;
+      const mode = audioModeRef.current;
+      const currentAyah = activeAyahRef.current;
+
+      if (step === "arabic" && (mode === "arabic-en" || mode === "arabic-ur")) {
+        const nextStep: ActiveAudioStep = mode === "arabic-en" ? "en" : "ur";
+        const gen = ++generationRef.current;
+        void playStep(currentAyah, nextStep, gen);
         return;
       }
-      if (repeatModeRef.current === "surah") {
-        const firstTs = getTimestampForAyah(1);
-        activeAyahRef.current = 1;
-        onAyahChangeRef.current(1);
-        el.currentTime = firstTs ? firstTs.timestampFrom / 1000 : 0;
-        setProgress(0);
-        void el.play().catch(() => setIsPlaying(false));
-      } else {
-        setIsPlaying(false);
-        setProgress(1);
-      }
+
+      completeAyahCycle(currentAyah);
     };
 
-    const handlePause = () => setIsPlaying(false);
+    const handlePause = () => {
+      if (el.ended) return;
+      setIsPlaying(false);
+    };
+
     const handlePlay = () => {
       setIsPlaying(true);
-      setIsSessionActive(true);
     };
 
     el.addEventListener("loadedmetadata", handleLoadedMetadata);
@@ -440,147 +631,37 @@ export function useAudioRecitation({
       el.removeEventListener("pause", handlePause);
       el.removeEventListener("play", handlePlay);
     };
-  }, [audioUrl, ensureAudioElement, getTimestampForAyah]);
+  }, [completeAyahCycle, ensureAudioElement, getTimestampForAyah, playStep]);
 
-  // Simulated fallback timer
-  useEffect(() => {
-    if (!isSimulated || !isPlaying) {
-      stopSimulatedTimer();
-      return;
-    }
-    const tickMs = 100;
-    const ayahDurationMs = 4800 / playbackSpeed;
-    simIntervalRef.current = window.setInterval(() => {
-      setProgress((prev) => {
-        const next = prev + tickMs / ayahDurationMs;
-        if (next >= 1) {
-          if (repeatModeRef.current === "ayah") return 0;
-          if (!autoAdvanceRef.current) {
-            setIsPlaying(false);
-            return 1;
-          }
-          const cur = activeAyahRef.current;
-          if (cur < totalAyahsRef.current) {
-            const nextNum = cur + 1;
-            activeAyahRef.current = nextNum;
-            onAyahChangeRef.current(nextNum);
-            return 0;
-          }
-          setIsPlaying(false);
-          return 1;
-        }
-        return next;
-      });
-    }, tickMs);
-    return stopSimulatedTimer;
-  }, [isSimulated, isPlaying, playbackSpeed, stopSimulatedTimer]);
-
-  // Cleanup on unmount
+  // Clean up on unmount
   useEffect(() => {
     return () => {
-      stopSimulatedTimer();
-      if (audioRef.current) {
-        audioRef.current.pause();
-        audioRef.current.src = "";
-        audioRef.current = null;
-      }
+      generationRef.current += 1;
+      audioRef.current?.pause();
+      revokeActiveObjectUrl();
     };
-  }, [stopSimulatedTimer]);
-
-  const seekAndPlayAyah = useCallback(
-    (ayahNumber: number, shouldPlay: boolean) => {
-      const clamped = Math.min(totalAyahsRef.current, Math.max(1, ayahNumber));
-      activeAyahRef.current = clamped;
-      onAyahChangeRef.current(clamped);
-      setProgress(0);
-      setIsSessionActive(true);
-      setLoopCurrentPass(1);
-
-      if (!audioUrl) {
-        setIsPlaying(shouldPlay);
-        return;
-      }
-
-      const el = ensureAudioElement();
-      if (loadedUrlRef.current !== audioUrl) {
-        loadedUrlRef.current = audioUrl;
-        el.src = audioUrl;
-        el.load();
-      }
-      el.playbackRate = playbackSpeedRef.current;
-      el.volume = 1;
-
-      const ts = getTimestampForAyah(clamped);
-      const startSec = ts ? ts.timestampFrom / 1000 : 0;
-      setAyahElapsedMs(0);
-      setAyahDurationMs(ts && ts.timestampTo > ts.timestampFrom ? ts.timestampTo - ts.timestampFrom : 0);
-
-      if (el.readyState >= 1) {
-        el.currentTime = startSec;
-        pendingSeekSecRef.current = null;
-      } else {
-        pendingSeekSecRef.current = startSec;
-      }
-
-      if (shouldPlay) {
-        const promise = el.play();
-        if (promise) {
-          promise.then(() => setIsPlaying(true)).catch(() => setIsPlaying(false));
-        } else {
-          setIsPlaying(true);
-        }
-      } else {
-        el.pause();
-        setIsPlaying(false);
-      }
-    },
-    [audioUrl, ensureAudioElement, getTimestampForAyah]
-  );
+  }, [revokeActiveObjectUrl]);
 
   const playFromAyah = useCallback(
-    (ayahNumber: number) => seekAndPlayAyah(ayahNumber, true),
-    [seekAndPlayAyah]
+    (ayahNumber: number) => {
+      const bounded = Math.min(totalAyahsRef.current, Math.max(1, ayahNumber));
+      activeAyahRef.current = bounded;
+      onAyahChangeRef.current(bounded);
+      setIsSessionActive(true);
+      const gen = ++generationRef.current;
+      void playStep(bounded, initialStepForMode(audioModeRef.current), gen);
+    },
+    [initialStepForMode, playStep]
   );
 
   const pause = useCallback(() => {
-    stopSimulatedTimer();
-    if (audioRef.current) {
-      audioRef.current.pause();
-      audioRef.current.volume = 1;
-    }
+    generationRef.current += 1;
+    audioRef.current?.pause();
     setIsPlaying(false);
-  }, [stopSimulatedTimer]);
-
-  const togglePlay = useCallback(
-    (fallbackStartAyah?: number) => {
-      if (isPlaying) {
-        pause();
-        return;
-      }
-      if (!isSessionActive) {
-        const startAyah = fallbackStartAyah ?? activeAyahRef.current ?? 1;
-        seekAndPlayAyah(startAyah, true);
-        return;
-      }
-      if (!audioUrl) {
-        setIsPlaying(true);
-        return;
-      }
-      const el = ensureAudioElement();
-      el.playbackRate = playbackSpeedRef.current;
-      el.volume = 1;
-      const promise = el.play();
-      if (promise) {
-        promise.then(() => setIsPlaying(true)).catch(() => setIsPlaying(false));
-      } else {
-        setIsPlaying(true);
-      }
-    },
-    [audioUrl, ensureAudioElement, isPlaying, isSessionActive, pause, seekAndPlayAyah]
-  );
+  }, []);
 
   const dismiss = useCallback(() => {
-    stopSimulatedTimer();
+    generationRef.current += 1;
     if (audioRef.current) {
       audioRef.current.pause();
       audioRef.current.volume = 1;
@@ -591,42 +672,74 @@ export function useAudioRecitation({
     setSleepTimerMode("off");
     setSleepRemainingSec(null);
     setLoopMode("off");
-    setLoopCurrentPass(1);
     if (typeof navigator !== "undefined" && "mediaSession" in navigator) {
       try {
         navigator.mediaSession.metadata = null;
         navigator.mediaSession.playbackState = "none";
       } catch {
-        // Ignore on unsupported browsers
+        // Ignore
       }
     }
-  }, [stopSimulatedTimer]);
+  }, []);
+
+  const togglePlay = useCallback(
+    (fallbackStartAyah?: number) => {
+      if (isPlaying) {
+        pause();
+        return;
+      }
+      if (isSessionActive && audioRef.current && loadedSourceKeyRef.current) {
+        const gen = ++generationRef.current;
+        void audioRef.current
+          .play()
+          .then(() => {
+            if (generationRef.current === gen) setIsPlaying(true);
+          })
+          .catch(() => {
+            if (generationRef.current === gen) setIsPlaying(false);
+          });
+        return;
+      }
+      playFromAyah(fallbackStartAyah ?? activeAyahRef.current ?? 1);
+    },
+    [isPlaying, isSessionActive, pause, playFromAyah]
+  );
 
   const prevAyah = useCallback(() => {
-    const target = Math.max(1, activeAyahRef.current - 1);
-    seekAndPlayAyah(target, isPlaying);
-  }, [isPlaying, seekAndPlayAyah]);
+    const prev = Math.max(1, activeAyahRef.current - 1);
+    playFromAyah(prev);
+  }, [playFromAyah]);
 
   const nextAyah = useCallback(() => {
-    const target = Math.min(totalAyahsRef.current, activeAyahRef.current + 1);
-    seekAndPlayAyah(target, isPlaying);
-  }, [isPlaying, seekAndPlayAyah]);
+    const next = Math.min(totalAyahsRef.current, activeAyahRef.current + 1);
+    playFromAyah(next);
+  }, [playFromAyah]);
 
   const seekWithinAyah = useCallback(
     (ratio: number) => {
       const clamped = Math.min(1, Math.max(0, ratio));
-      setProgress(clamped);
-      if (!audioUrl || !audioRef.current) return;
-      const ts = getTimestampForAyah(activeAyahRef.current);
-      if (ts && ts.timestampTo > ts.timestampFrom) {
-        const targetMs = ts.timestampFrom + clamped * (ts.timestampTo - ts.timestampFrom);
-        audioRef.current.currentTime = targetMs / 1000;
+      const el = audioRef.current;
+      if (!el) return;
+
+      if (activeStepRef.current === "arabic") {
+        const ts = getTimestampForAyah(activeAyahRef.current);
+        if (ts && ts.timestampTo > ts.timestampFrom) {
+          const targetSec = (ts.timestampFrom + (ts.timestampTo - ts.timestampFrom) * clamped) / 1000;
+          el.currentTime = targetSec;
+          setProgress(clamped);
+          return;
+        }
+      }
+
+      if (Number.isFinite(el.duration) && el.duration > 0) {
+        el.currentTime = el.duration * clamped;
+        setProgress(clamped);
       }
     },
-    [audioUrl, getTimestampForAyah]
+    [getTimestampForAyah]
   );
 
-  // Lock-Screen Audio Controls (Media Session API)
+  // Lock-screen & notification Media Session controls (synced across Arabic <-> EN/UR steps)
   useEffect(() => {
     if (typeof navigator === "undefined" || !("mediaSession" in navigator)) return;
     if (!isSessionActive) {
@@ -639,15 +752,18 @@ export function useAudioRecitation({
       return;
     }
 
-    try {
-      const shortTitle = surahTitle
-        ? `${surahTitle.replace(/^Surah\s+/i, "")} · ${surahId}:${activeAyah}`
-        : `Surah ${surahId} · ${surahId}:${activeAyah}`;
+    const activeArtist =
+      activeStep === "en"
+        ? getTranslationVoiceById("en", enAudioVoiceId).label
+        : activeStep === "ur"
+        ? getTranslationVoiceById("ur", urAudioVoiceId).label
+        : reciterName || "Quran Recitation";
 
+    try {
       if (typeof MediaMetadata !== "undefined") {
         navigator.mediaSession.metadata = new MediaMetadata({
-          title: shortTitle,
-          artist: reciterName || "Mahmoud Khaleel Al-Husary",
+          title: `${surahTitle || `Surah ${surahId}`} · Ayah ${activeAyah}`,
+          artist: activeArtist,
           album: "Living Quran",
           artwork: [
             { src: "/icons/icon-192.svg", sizes: "192x192", type: "image/svg+xml" },
@@ -663,7 +779,7 @@ export function useAudioRecitation({
       navigator.mediaSession.setActionHandler("nexttrack", () => nextAyah());
       navigator.mediaSession.setActionHandler("stop", () => dismiss());
     } catch {
-      // Ignore on browsers that restrict individual action handlers
+      // Ignore unsupported handlers
     }
 
     return () => {
@@ -678,23 +794,27 @@ export function useAudioRecitation({
       }
     };
   }, [
-    activeAyah,
-    dismiss,
-    isPlaying,
     isSessionActive,
-    nextAyah,
-    pause,
-    prevAyah,
-    reciterName,
+    isPlaying,
+    activeAyah,
+    activeStep,
     surahId,
     surahTitle,
+    reciterName,
+    enAudioVoiceId,
+    urAudioVoiceId,
     togglePlay,
+    pause,
+    prevAyah,
+    nextAyah,
+    dismiss,
   ]);
 
   return {
     isPlaying,
     isSessionActive,
     isSimulated,
+    activeStep,
     progress,
     ayahElapsedMs,
     ayahDurationMs,
