@@ -14,15 +14,9 @@ export const CURATED_SEERAH_BY_ID: Record<number, SeerahMetadata> = {
   93: { ...(seerah93Json as SeerahMetadata), hasCuratedSeerah: true },
 };
 
-// Backwards-compatible alias
-export const SEERAH_BY_ID = CURATED_SEERAH_BY_ID;
-
 export function isValidSurahId(id: number): boolean {
   return Number.isInteger(id) && id >= 1 && id <= 114;
 }
-
-// Backwards-compatible alias
-export const isSupportedSurahId = isValidSurahId;
 
 export function findPassageDigest(
   surahId: number,
@@ -40,7 +34,7 @@ export function findPassageDigest(
 const genericCache = new Map<number, SeerahMetadata>();
 
 /**
- * Returns rich curated Seerah metadata for Surahs 1, 2, 93, or builds a clean,
+ * Returns curated Seerah metadata for Surahs 1, 2, 93, or builds a clean,
  * honest generic SeerahMetadata object from QURAN_SURAH_INDEX for any Surah 1..114
  * (zero fabricated historical claims).
  */
@@ -53,7 +47,6 @@ export function getSeerahForSurah(surahId: number): SeerahMetadata {
   if (cached) return cached;
 
   const meta = QURAN_SURAH_MAP[safeId] ?? QURAN_SURAH_INDEX[0];
-  const isMadani = meta.era === "madani";
   const fullTitleEn = `Surah ${meta.name}`;
   const fullArabic = `سورة ${meta.arabicName}`;
   const fullUrdu = meta.urduName;
@@ -70,127 +63,18 @@ export function getSeerahForSurah(surahId: number): SeerahMetadata {
     },
     arabicName: fullArabic,
     ayahCount: meta.ayahCount,
-    headerEraSubtitle: {
-      en: `${isMadani ? "Madani" : "Makki"} · ${meta.ayahCount} Ayahs`,
-      roman: `${isMadani ? "Madani" : "Makki"} · ${meta.ayahCount} Ayat`,
-      ur: `${isMadani ? "مدنی" : "مکی"} · ${meta.ayahCount} آیات`,
-    },
     romanUrduLocal: {},
-    revelationEra: {
-      phase: {
-        en: isMadani ? "Madinah Era" : "Makkah Era",
-        roman: isMadani ? "Madani Daur" : "Makki Daur",
-        ur: isMadani ? "مدنی دور" : "مکی دور",
-      },
-      periodLabel: {
-        en: isMadani ? "Madinah · Post-Hijrah" : "Makkah · Pre-Hijrah",
-        roman: isMadani ? "Madinah · Baad-az-Hijrat" : "Makkah · Qabl-az-Hijrat",
-        ur: isMadani ? "مدینہ · بعد از ہجرت" : "مکہ · قبل از ہجرت",
-      },
-      startYearLabel: "610 CE",
-      midYearLabel: "622 CE",
-      endYearLabel: "632 CE",
-      timelinePositionPercent: isMadani ? 72 : 28,
-      historicalNote: {
-        en: `${fullTitleEn} is classified as a ${isMadani ? "Madani" : "Makki"} Surah. Refer to Full Tafsir for detailed revelation context.`,
-        roman: `${fullTitleEn} ${isMadani ? "Madani" : "Makki"} Surah hai. Tafseeli pas-e-manzar ke liye Mukammal Tafsir dekhein.`,
-        ur: `${fullUrdu} ${isMadani ? "مدنی" : "مکی"} سورت ہے۔ تفصیلی پسِ منظر کے لیے مکمل تفسیر ملاحظہ کریں۔`,
-      },
-    },
-    moods: [],
     bismillahPlaceholder: "بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ",
     storyCard: {
-      triggerLabel: {
-        en: "Chapter Context",
-        roman: "Surah ka Pas-e-Manzar",
-        ur: "سورت کا پسِ منظر",
-      },
-      contextTitle: {
-        en: "Chapter Context",
-        roman: "Pas-e-Manzar aur Taaruf",
-        ur: "پسِ منظر اور تعارف",
-      },
-      eraPill: {
-        en: isMadani ? "Madani" : "Makki",
-        roman: isMadani ? "Madani" : "Makki",
-        ur: isMadani ? "مدنی" : "مکی",
-      },
-      moodPill: {
-        en: `${meta.ayahCount} Ayahs`,
-        roman: `${meta.ayahCount} Ayat`,
-        ur: `${meta.ayahCount} آیات`,
-      },
       needsScholarReview: false,
       summary: {
-        en: `Curated Seerah digest is not yet added for ${fullTitleEn}. Tap Read Full Tafsir below for live Quran Foundation chapter commentary.`,
-        roman: `${fullTitleEn} ka mukhtasar digest abhi dastyab nahi. Live Quran Foundation tafsir ke liye neeche tap karein.`,
-        ur: `${fullUrdu} کا مختصر خلاصہ ابھی دستیاب نہیں۔ لائیو قرآن فاؤنڈیشن تفسیر کے لیے نیچے کلک کریں۔`,
-      },
-      primaryCta: {
-        en: "Read Full Tafsir",
-        roman: "Mukammal Tafsir Parhein",
-        ur: "مکمل تفسیر پڑھیں",
-      },
-      secondaryCta: {
-        en: "Open Timeline",
-        roman: "Timeline Kholein",
-        ur: "ٹائم لائن کھولیں",
+        en: `A short reading note is not yet available for ${fullTitleEn}. Open Tafsir for chapter commentary.`,
+        roman: `${fullTitleEn} ka mukhtasar taaruf abhi dastyab nahi. Tafseeli tafsir ke liye Tafsir tab dekhein.`,
+        ur: `${fullUrdu} کا مختصر تعارف ابھی دستیاب نہیں۔ تفصیلی تفسیر کے لیے تفسیر ٹیب ملاحظہ کریں۔`,
       },
     },
-    tafsirFallback: {
-      title: {
-        en: `Full Tafsir • ${fullTitleEn}`,
-        roman: `Mukammal Tafsir • ${fullTitleEn}`,
-        ur: `مکمل تفسیر • ${fullUrdu}`,
-      },
-      setupNote: {
-        en: "Live chapter overview and verse-level tafsir load directly from Quran Foundation.",
-        roman: "Live tafsir aur chapter overview Quran Foundation se load hota hai.",
-        ur: "مستند تفسیر اور سورت کا تعارف قرآن فاؤنڈیشن سے لائیو لوڈ ہوتا ہے۔",
-      },
-      sections: [],
-    },
-    timelinePhases: [
-      {
-        id: "makkah",
-        positionPercent: 28,
-        label: { en: "Makkah Era", roman: "Makki Daur", ur: "مکی دور" },
-        spanLabel: { en: "Makki", roman: "Makki", ur: "مکی" },
-        description: {
-          en: "Revelations received prior to the Hijrah to Madinah.",
-          roman: "Hijrat-e-Madinah se pehle nazil hone wali ayaat.",
-          ur: "ہجرتِ مدینہ سے قبل نازل ہونے والی آیات۔",
-        },
-        isActive: !isMadani,
-      },
-      {
-        id: "madinah",
-        positionPercent: 72,
-        label: { en: "Madinah Era", roman: "Madani Daur", ur: "مدنی دور" },
-        spanLabel: { en: "Madani", roman: "Madani", ur: "مدنی" },
-        description: {
-          en: "Revelations received after the Hijrah in Madinah.",
-          roman: "Hijrat ke baad Madinah mein nazil hone wali ayaat.",
-          ur: "ہجرت کے بعد مدینہ منورہ میں نازل ہونے والی آیات۔",
-        },
-        isActive: isMadani,
-      },
-    ],
     ui: {
-      readerTab: { en: "Reader", roman: "Reader", ur: "تلاوت" },
-      ayahLabel: { en: "Ayah", roman: "Ayah", ur: "آیت" },
       closeLabel: { en: "Close", roman: "Band karein", ur: "بند کریں" },
-      timelineTitle: {
-        en: "23-Year Revelation Timeline",
-        roman: "23 Saala Nuzool-e-Wahi Timeline",
-        ur: "تئیس سالہ نزولِ وحی کی ٹائم لائن",
-      },
-      simulatedAudioNote: {
-        en: "Simulated recitation pace",
-        roman: "Simulated tilawat raftar",
-        ur: "فرضی تلاوت رفتار",
-      },
-      creditsLabel: { en: "Credits", roman: "Credits", ur: "ماخذ" },
       providerAttribution: "Quran data provided by Quran Foundation.",
     },
   };

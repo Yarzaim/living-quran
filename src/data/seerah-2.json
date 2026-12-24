@@ -9,11 +9,6 @@
   },
   "arabicName": "سورة البقرة",
   "ayahCount": 286,
-  "headerEraSubtitle": {
-    "en": "Early Madinah · 286 Ayahs",
-    "roman": "Ibtidai Madinah · 286 Ayat",
-    "ur": "ابتدائی مدینہ · ۲۸۶ آیات"
-  },
   "romanUrduLocal": {},
   "passageDigests": [
     {
@@ -173,183 +168,20 @@
       "needsScholarReview": true
     }
   ],
-  "revelationEra": {
-    "phase": {
-      "en": "Early Madinah",
-      "roman": "Ibtidai Madinah",
-      "ur": "ابتدائی مدنی دور"
-    },
-    "periodLabel": {
-      "en": "Early Madinah • Post-Hijrah Phase",
-      "roman": "Ibtidai Madinah • Baad-az-Hijrat",
-      "ur": "ابتدائی مدینہ • بعد از ہجرت"
-    },
-    "startYearLabel": "610 CE",
-    "midYearLabel": "622 CE",
-    "endYearLabel": "632 CE",
-    "timelinePositionPercent": 64,
-    "historicalNote": {
-      "en": "Revealed in Madinah over the post-Hijrah period (no single exact year assumed; individual passages were revealed across the Madani phase).",
-      "roman": "Yeh Surah Hijrat ke baad Madinah mein nazil hui (kisi ek mutayyan saal ka dawa nahi; mukhtalif ayaat Madani daur mein nazil huin).",
-      "ur": "یہ سورت ہجرت کے بعد مدینہ منورہ میں نازل ہوئی (کسی ایک متعین سال کا دعویٰ نہیں؛ اس کی آیات مدنی دور میں تدریجاً نازل ہوئیں)۔"
-    }
-  },
-  "moods": [
-    {
-      "en": "Guidance",
-      "roman": "Hidayat",
-      "ur": "ہدایت"
-    },
-    {
-      "en": "Community",
-      "roman": "Ummat",
-      "ur": "امت"
-    }
-  ],
   "bismillahPlaceholder": "بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ",
   "storyCard": {
-    "triggerLabel": {
-      "en": "Chapter Context",
-      "roman": "Surah ka Pas-e-Manzar",
-      "ur": "سورت کا پسِ منظر"
-    },
-    "contextTitle": {
-      "en": "Context of Revelation",
-      "roman": "Pas-e-Manzar aur Taaruf",
-      "ur": "پسِ منظر اور تعارف"
-    },
-    "eraPill": {
-      "en": "Early Madinah",
-      "roman": "Ibtidai Madinah",
-      "ur": "ابتدائی مدینہ"
-    },
-    "moodPill": {
-      "en": "Madani Phase",
-      "roman": "Madani Marhala",
-      "ur": "مدنی مرحلہ"
-    },
     "needsScholarReview": true,
     "summary": {
       "en": "Revealed in Madinah following the Hijrah, laying spiritual, ethical, and civic foundations for the emerging community. Open Full Tafsir for live Quran Foundation chapter commentary.",
       "roman": "Hijrat ke baad Madinah mein nazil hui, jo nayi islami muashrat ke roohani aur akhlaqi usool bayan karti hai. Live tafsir neeche parhein.",
       "ur": "ہجرت کے بعد مدینہ منورہ میں نازل ہوئی، جو نئی امت کے لیے روحانی، اخلاقی اور اجتماعی ہدایت بیان کرتی ہے۔ مکمل مستند تفسیر نیچے پڑھیں۔"
-    },
-    "primaryCta": {
-      "en": "Read Full Tafsir",
-      "roman": "Mukammal Tafsir Parhein",
-      "ur": "مکمل تفسیر پڑھیں"
-    },
-    "secondaryCta": {
-      "en": "Open Timeline",
-      "roman": "Timeline Kholein",
-      "ur": "ٹائم لائن کھولیں"
     }
   },
-  "tafsirFallback": {
-    "title": {
-      "en": "Full Tafsir • Surah Al-Baqarah",
-      "roman": "Mukammal Tafsir • Surah Al-Baqarah",
-      "ur": "مکمل تفسیر • سورۃ البقرہ"
-    },
-    "setupNote": {
-      "en": "Live chapter overview and verse-level tafsir load directly from Quran Foundation.",
-      "roman": "Live tafsir aur chapter overview Quran Foundation se load hota hai.",
-      "ur": "مستند تفسیر اور سورت کا تعارف قرآن فاؤنڈیشن سے لائیو لوڈ ہوتا ہے۔"
-    },
-    "sections": []
-  },
-  "timelinePhases": [
-    {
-      "id": "early-makkah",
-      "positionPercent": 15,
-      "label": {
-        "en": "Early Makkah",
-        "roman": "Ibtidai Makkah",
-        "ur": "ابتدائی مکی دور"
-      },
-      "spanLabel": {
-        "en": "Phase I",
-        "roman": "Marhala I",
-        "ur": "مرحلہ اوّل"
-      },
-      "description": {
-        "en": "Covers early Makki chapters revealed at the beginning of prophethood.",
-        "roman": "Nabuwwat ke ibtidai Makki daur ki Suratein.",
-        "ur": "نبوت کے ابتدائی مکی دور کی سورتیں۔"
-      },
-      "isActive": false
-    },
-    {
-      "id": "middle-late-makkah",
-      "positionPercent": 42,
-      "label": {
-        "en": "Middle & Late Makkah",
-        "roman": "Wasti o Aakhiri Makkah",
-        "ur": "وسطی و آخری مکی دور"
-      },
-      "spanLabel": {
-        "en": "Phase II–III",
-        "roman": "Marhala II–III",
-        "ur": "مرحلہ دوم و سوم"
-      },
-      "description": {
-        "en": "Covers middle and late Makki chapters.",
-        "roman": "Wasti aur aakhiri Makki Suraton ka daur.",
-        "ur": "وسطی اور آخری مکی سورتوں کا دور۔"
-      },
-      "isActive": false
-    },
-    {
-      "id": "madinah",
-      "positionPercent": 64,
-      "label": {
-        "en": "Madinah Era",
-        "roman": "Madani Daur",
-        "ur": "مدنی دور"
-      },
-      "spanLabel": {
-        "en": "Madani",
-        "roman": "Madani",
-        "ur": "مدنی دور"
-      },
-      "description": {
-        "en": "Active phase for Surah Al-Baqarah during the post-Hijrah Madani period.",
-        "roman": "Surah Al-Baqarah ka faal marhala, Hijrat ke baad Madani daur mein.",
-        "ur": "سورۃ البقرہ کا فعال مرحلہ، ہجرت کے بعد مدنی دور میں۔"
-      },
-      "isActive": true
-    }
-  ],
   "ui": {
-    "readerTab": {
-      "en": "Reader",
-      "roman": "Reader",
-      "ur": "تلاوت"
-    },
-    "ayahLabel": {
-      "en": "Ayah",
-      "roman": "Ayah",
-      "ur": "آیت"
-    },
     "closeLabel": {
       "en": "Close",
       "roman": "Band karein",
       "ur": "بند کریں"
-    },
-    "timelineTitle": {
-      "en": "23-Year Revelation Timeline",
-      "roman": "23 Saala Nuzool-e-Wahi Timeline",
-      "ur": "تئیس سالہ نزولِ وحی کی ٹائم لائن"
-    },
-    "simulatedAudioNote": {
-      "en": "Simulated recitation pace",
-      "roman": "Simulated tilawat raftar",
-      "ur": "فرضی تلاوت رفتار"
-    },
-    "creditsLabel": {
-      "en": "Credits",
-      "roman": "Credits",
-      "ur": "ماخذ"
     },
     "providerAttribution": "Quran data provided by Quran Foundation."
   }

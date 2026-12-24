@@ -16,21 +16,6 @@ export interface LocalizedText {
   ur: string;
 }
 
-export interface TimelinePhase {
-  id: string;
-  positionPercent: number;
-  label: LocalizedText;
-  spanLabel: LocalizedText;
-  description: LocalizedText;
-  isActive: boolean;
-}
-
-export interface TafsirFallbackSection {
-  id: string;
-  heading: LocalizedText;
-  body: LocalizedText;
-}
-
 export interface PassageDigest {
   id: string;
   startAyah: number;
@@ -49,44 +34,16 @@ export interface SeerahMetadata {
   title: LocalizedText;
   arabicName: string;
   ayahCount: number;
-  headerEraSubtitle: LocalizedText;
   romanUrduLocal: Record<string, string>;
   passageDigests?: PassageDigest[];
-  revelationEra: {
-    phase: LocalizedText;
-    periodLabel: LocalizedText;
-    startYearLabel: string;
-    midYearLabel: string;
-    endYearLabel: string;
-    timelinePositionPercent: number;
-    historicalNote: LocalizedText;
-  };
-  moods: LocalizedText[];
   bismillahPlaceholder: string;
   storyCard: {
-    triggerLabel: LocalizedText;
-    contextTitle: LocalizedText;
-    eraPill: LocalizedText;
-    moodPill: LocalizedText;
     needsScholarReview?: boolean;
     summary: LocalizedText;
-    primaryCta: LocalizedText;
-    secondaryCta: LocalizedText;
   };
-  tafsirFallback: {
-    title: LocalizedText;
-    setupNote: LocalizedText;
-    sections: TafsirFallbackSection[];
-  };
-  timelinePhases: TimelinePhase[];
   hasCuratedSeerah?: boolean;
   ui: {
-    readerTab: LocalizedText;
-    ayahLabel: LocalizedText;
     closeLabel: LocalizedText;
-    timelineTitle: LocalizedText;
-    simulatedAudioNote: LocalizedText;
-    creditsLabel: LocalizedText;
     providerAttribution: string;
   };
 }
