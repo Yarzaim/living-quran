@@ -56,26 +56,6 @@ const EMPTY_CATALOG: ResourcesCatalog = {
   reciters: [],
 };
 
-function buildFallbackVerses(chapterId: number, count: number): ApiVerseItem[] {
-  const previewCount = Math.min(count, 11);
-  return Array.from({ length: previewCount }, (_, idx) => {
-    const num = idx + 1;
-    return {
-      number: num,
-      verseKey: `${chapterId}:${num}`,
-      textUthmani: `آية ${num} — [بانتظار الاتصال بواجهة Quran Foundation API]`,
-      textIndopakNastaleeq: "",
-      pronunciation: "",
-      translations: {
-        en: `[Ayah ${num} — Live verified English translation loads from /api/surah/${chapterId}]`,
-        roman: "",
-        ur: `[آیت ${num} — تصدیق شدہ اردو ترجمہ قرآن فاؤنڈیشن اے پی آئی سے لوڈ ہوگا]`,
-      },
-      tafsirs: { en: [], ur: [] },
-    };
-  });
-}
-
 export function LivingQuranApp() {
   const { settings, hydrated: settingsHydrated } = useSettings();
   const { bookmarks, lastRead, isBookmarked, toggleBookmark, updateLastRead, clearLastRead } =
@@ -145,11 +125,6 @@ export function LivingQuranApp() {
   const seerah = useMemo(() => getSeerahForSurah(activeSurahId), [activeSurahId]);
   const lang = settings.lang;
   const hydrated = settingsHydrated && surahHydrated;
-
-  const fallbackVerses = useMemo(
-    () => buildFallbackVerses(seerah.id, seerah.ayahCount),
-    [seerah.id, seerah.ayahCount]
-  );
 
   // Single source of truth for Surah picker's "Last read" indicator
   const savedAyahBySurah = useMemo<Record<number, number>>(
@@ -333,8 +308,9 @@ export function LivingQuranApp() {
           setApiData({
             configured: false,
             provider: "unconfigured",
-            error: `Network error contacting /api/surah/${activeSurahId}.`,
+            error: "load_failed",
           });
+          setLoadedVerses([]);
           setActiveAyah(1);
         }
       } finally {
@@ -573,9 +549,9 @@ export function LivingQuranApp() {
   );
 
   const hasLiveVerses = Boolean(apiData?.configured && loadedVerses.length > 0);
-  const verses = hasLiveVerses ? loadedVerses : fallbackVerses;
+  const verses = hasLiveVerses ? loadedVerses : [];
   const totalVerses = apiData?.pagination?.totalRecords ?? seerah.ayahCount;
-  const hasMorePages = Boolean(apiData?.pagination?.nextPage);
+  const hasMorePages = Boolean(hasLiveVerses && apiData?.pagination?.nextPage);
 
   // On-demand live audio playback (Arabic + Bilingual EN/UR + Lock-Screen Media Session)
   const audio = useAudioRecitation({
@@ -667,8 +643,18 @@ export function LivingQuranApp() {
     selectedActionAyah !== null
       ? verses.find((v) => v.number === selectedActionAyah) ?? null
       : null;
+  // Dismiss any active audio / share / selected ayah when a Surah fails to load
+  useEffect(() => {
+    if (!isLoadingApi && !hasLiveVerses) {
+      audio.dismiss();
+      setSelectedActionAyah(null);
+      setIsShareCardOpen(false);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isLoadingApi, hasLiveVerses]);
+
   const isBottomBarVisible =
-    !isAnySheetOpen && (audio.isSessionActive || Boolean(selectedActionVerse));
+    hasLiveVerses && !isAnySheetOpen && (audio.isSessionActive || Boolean(selectedActionVerse));
 
   const useIndoPak =
     settings.arabicScript === "indopak" ||
@@ -813,8 +799,8 @@ export function LivingQuranApp() {
               </motion.div>
             </AnimatePresence>
 
-            {/* Single Unified Bottom Container (Mini Player + Selected Ayah Actions — Never Stacked) */}
-            {!isAnySheetOpen && !selectedWord && (
+            {/* Single Unified Bottom Container (hidden on load failure) */}
+            {hasLiveVerses && !isAnySheetOpen && !selectedWord && (
               <ReaderBottomBar
                 isAudioActive={audio.isSessionActive}
                 isPlaying={audio.isPlaying}
@@ -1031,7 +1017,7 @@ export function LivingQuranApp() {
           onClose={() => setIsCreditsOpen(false)}
         />
 
-        {isShareCardOpen && (
+        {hasLiveVerses && isShareCardOpen && (
           <ShareCardSheet
             isOpen={isShareCardOpen}
             onClose={() => setIsShareCardOpen(false)}

@@ -716,11 +716,17 @@ export function useAudioRecitation({
       setIsPlaying(true);
     };
 
+    const handleError = () => {
+      clearBoundaryTimer();
+      setIsPlaying(false);
+    };
+
     el.addEventListener("loadedmetadata", handleLoadedMetadata);
     el.addEventListener("timeupdate", handleTimeUpdate);
     el.addEventListener("ended", handleEnded);
     el.addEventListener("pause", handlePause);
     el.addEventListener("play", handlePlay);
+    el.addEventListener("error", handleError);
 
     return () => {
       el.removeEventListener("loadedmetadata", handleLoadedMetadata);
@@ -728,6 +734,7 @@ export function useAudioRecitation({
       el.removeEventListener("ended", handleEnded);
       el.removeEventListener("pause", handlePause);
       el.removeEventListener("play", handlePlay);
+      el.removeEventListener("error", handleError);
     };
   }, [completeAyahCycle, ensureAudioElement, getTimestampForAyah, playStep]);
 

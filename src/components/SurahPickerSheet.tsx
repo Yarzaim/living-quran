@@ -164,7 +164,12 @@ export function SurahPickerSheet({
                         )}
                       </div>
 
-                      <p className="mt-0.5 text-[12px] text-[var(--muted)] flex flex-wrap items-center gap-1.5">
+                      <p
+                        dir={isUrdu ? "rtl" : "ltr"}
+                        className={`mt-0.5 text-[12px] text-[var(--muted)] flex flex-wrap items-center gap-1.5 ${
+                          isUrdu ? "justify-end font-urdu leading-[1.8]" : ""
+                        }`}
+                      >
                         {isUnavailable ? (
                           <span>{t.comingSoon}</span>
                         ) : (
@@ -174,7 +179,10 @@ export function SurahPickerSheet({
                             </span>
                             <span className="opacity-50">·</span>
                             <span className="tabular-nums">
-                              {s.ayahCount} {t.ayahs.toLowerCase()}
+                              <bdi dir="ltr" className="font-sans">
+                                {s.ayahCount}
+                              </bdi>{" "}
+                              {isUrdu ? t.ayahs : t.ayahs.toLowerCase()}
                             </span>
                             {lastReadAyah && (
                               <>

@@ -494,11 +494,7 @@ export function SearchSheet({
       } catch (err) {
         if (err instanceof Error && err.name === "AbortError") return;
         setQfResults([]);
-        setApiNotice(
-          isPrelive
-            ? t.preliveSearchNotice
-            : "Unable to reach Quran Foundation search right now."
-        );
+        setApiNotice(isPrelive ? t.preliveSearchNotice : t.searchErrorMessage);
         if (isPrelive) {
           const corpus = await fetchPreliveCorpus();
           if (!controller.signal.aborted) {

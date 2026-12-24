@@ -322,9 +322,17 @@ export function AudioSheet({
           <div>
             <ListRow
               dir={isUrdu ? "rtl" : "ltr"}
-              title={t.audioModeLabel}
+              title={
+                <span className={isUrdu ? "urdu-nastaliq text-[14.5px]" : ""}>
+                  {t.audioModeLabel}
+                </span>
+              }
               trailing={
-                <span className="text-[13px] text-[var(--accent)] font-medium truncate max-w-[160px]">
+                <span
+                  className={`text-[var(--accent)] font-medium truncate max-w-[160px] ${
+                    isUrdu ? "font-urdu text-[13px] leading-[1.7]" : "text-[13px]"
+                  }`}
+                >
                   {modeLabels[settings.audioMode]}
                 </span>
               }
@@ -365,7 +373,11 @@ export function AudioSheet({
           <div>
             <ListRow
               dir={isUrdu ? "rtl" : "ltr"}
-              title={t.reciterLabel}
+              title={
+                <span className={isUrdu ? "urdu-nastaliq text-[14.5px]" : ""}>
+                  {t.reciterLabel}
+                </span>
+              }
               trailing={
                 <span className="text-[13px] text-[var(--muted)] truncate max-w-[160px]">
                   {reciterName || t.selectReciterTitle}
@@ -413,7 +425,11 @@ export function AudioSheet({
           <div>
             <ListRow
               dir={isUrdu ? "rtl" : "ltr"}
-              title={t.englishNarratorLabel}
+              title={
+                <span className={isUrdu ? "urdu-nastaliq text-[14.5px]" : ""}>
+                  {t.englishNarratorLabel}
+                </span>
+              }
               trailing={
                 <span className="text-[13px] text-[var(--muted)] truncate max-w-[160px]">
                   {activeEnVoice.narrator}
@@ -455,7 +471,11 @@ export function AudioSheet({
           <div>
             <ListRow
               dir={isUrdu ? "rtl" : "ltr"}
-              title={t.urduNarratorLabel}
+              title={
+                <span className={isUrdu ? "urdu-nastaliq text-[14.5px]" : ""}>
+                  {t.urduNarratorLabel}
+                </span>
+              }
               trailing={
                 <span className="text-[13px] text-[var(--muted)] truncate max-w-[160px]">
                   {activeUrVoice.narrator}
@@ -497,11 +517,15 @@ export function AudioSheet({
           <div>
             <ListRow
               dir={isUrdu ? "rtl" : "ltr"}
-              title={t.speedLabel}
-              trailing={
-                <span className="text-[13px] tabular-nums text-[var(--muted)]">
-                  {settings.playbackSpeed}×
+              title={
+                <span className={isUrdu ? "urdu-nastaliq text-[14.5px]" : ""}>
+                  {t.speedLabel}
                 </span>
+              }
+              trailing={
+                <bdi dir="ltr" className="font-sans text-[13px] tabular-nums text-[var(--muted)]">
+                  {settings.playbackSpeed}×
+                </bdi>
               }
               onClick={() => toggleRow("speed")}
             />
@@ -524,9 +548,17 @@ export function AudioSheet({
           <div>
             <ListRow
               dir={isUrdu ? "rtl" : "ltr"}
-              title={t.sleepTimerLabel}
+              title={
+                <span className={isUrdu ? "urdu-nastaliq text-[14.5px]" : ""}>
+                  {t.sleepTimerLabel}
+                </span>
+              }
               trailing={
-                <span className="text-[13px] tabular-nums text-[var(--muted)]">
+                <span
+                  className={`tabular-nums text-[var(--muted)] ${
+                    isUrdu ? "font-urdu text-[13px] leading-[1.7]" : "text-[13px]"
+                  }`}
+                >
                   {sleepValueLabel}
                 </span>
               }
@@ -568,9 +600,19 @@ export function AudioSheet({
           <div>
             <ListRow
               dir={isUrdu ? "rtl" : "ltr"}
-              title={t.repeatLabel}
+              title={
+                <span className={isUrdu ? "urdu-nastaliq text-[14.5px]" : ""}>
+                  {t.repeatLabel}
+                </span>
+              }
               trailing={
-                <span className="text-[13px] text-[var(--muted)]">{repeatValueLabel}</span>
+                <span
+                  className={`text-[var(--muted)] ${
+                    isUrdu ? "font-urdu text-[13px] leading-[1.7]" : "text-[13px]"
+                  }`}
+                >
+                  {repeatValueLabel}
+                </span>
               }
               onClick={() => toggleRow("repeat")}
             />

@@ -11,7 +11,7 @@ import {
 } from "lucide-react";
 import { useSettings } from "@/context/SettingsContext";
 import { useBookmarks } from "@/context/BookmarksContext";
-import { SecondaryButton } from "./ui/Primitives";
+import { SecondaryButton, PrimaryButton } from "./ui/Primitives";
 import { formatPronunciation } from "@/lib/format-pronunciation";
 import { getUiStrings } from "@/lib/i18n";
 import type { WordAnchorRect } from "./WordTooltip";
@@ -364,40 +364,15 @@ export function MoodReader({
     }
   };
 
+  const hasVerses = verses.length > 0;
+  const showLoadError = !isLoading && (!hasVerses || Boolean(apiError));
+
   return (
     <div
       className={`relative flex-1 min-h-0 flex flex-col pt-14 bg-[var(--bg)] text-[var(--text)] ${
         isBlurred ? "pointer-events-none" : ""
       }`}
     >
-      {/* API Error Banner (if any) */}
-      {!isLoading && apiError && (
-        <div
-          dir="ltr"
-          className="relative z-20 mx-4 mt-2 mb-2 rounded-xl border border-[var(--accent-border)] bg-[var(--surface)] px-4 py-3 text-left text-[13px] text-[var(--text)]"
-        >
-          <div className="flex items-start justify-between gap-3">
-            <div className="flex items-start gap-2 min-w-0">
-              <AlertCircle className="w-4 h-4 text-[var(--accent)] shrink-0 mt-0.5" />
-              <div className="space-y-0.5 min-w-0">
-                <p className="font-medium">{apiError}</p>
-                {diagnostic && (
-                  <p className="text-[12px] text-[var(--muted)]">HTTP {diagnostic.status}</p>
-                )}
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={onRetry}
-              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-[var(--hairline)] bg-[var(--surface-elevated)] px-3 text-[12px] font-medium text-[var(--text)] shrink-0"
-            >
-              <RefreshCw className="w-3.5 h-3.5" />
-              <span>{t.retry}</span>
-            </button>
-          </div>
-        </div>
-      )}
-
       {/* Main Scrollable Reader Canvas */}
       <div
         ref={containerRef}
@@ -406,7 +381,7 @@ export function MoodReader({
           isBottomBarVisible ? "pb-48" : "pb-28"
         }`}
       >
-        {/* Surah Opener + Listen Button under the Surah title */}
+        {/* Surah Opener + Listen Button (Listen hidden when verses failed to load) */}
         <div className="pb-6 text-center space-y-2">
           <button
             type="button"
@@ -452,29 +427,31 @@ export function MoodReader({
             )}
           </div>
 
-          <div dir="ltr" className="pt-2 flex justify-center">
-            <SecondaryButton onClick={onToggleListen} className="rounded-full px-5">
-              {isAudioPlaying ? (
-                <>
-                  <Pause className="w-4 h-4 fill-current text-[var(--accent)]" />
-                  <span className={isUrdu ? "font-urdu text-[13.5px] leading-[1.6]" : ""}>
-                    {t.pause}
-                  </span>
-                </>
-              ) : (
-                <>
-                  <Play className="w-4 h-4 fill-current text-[var(--accent)]" />
-                  <span className={isUrdu ? "font-urdu text-[13.5px] leading-[1.6]" : ""}>
-                    {t.listen}
-                  </span>
-                </>
-              )}
-            </SecondaryButton>
-          </div>
+          {hasVerses && !isLoading && (
+            <div dir="ltr" className="pt-2 flex justify-center">
+              <SecondaryButton onClick={onToggleListen} className="rounded-full px-5">
+                {isAudioPlaying ? (
+                  <>
+                    <Pause className="w-4 h-4 fill-current text-[var(--accent)]" />
+                    <span className={isUrdu ? "font-urdu text-[13.5px] leading-[1.6]" : ""}>
+                      {t.pause}
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <Play className="w-4 h-4 fill-current text-[var(--accent)]" />
+                    <span className={isUrdu ? "font-urdu text-[13.5px] leading-[1.6]" : ""}>
+                      {t.listen}
+                    </span>
+                  </>
+                )}
+              </SecondaryButton>
+            </div>
+          )}
         </div>
 
         {/* Quiet Roman Urdu Notice (when no local Roman translation exists) */}
-        {isRomanUnavailable && settings.showTranslation && (
+        {hasVerses && isRomanUnavailable && settings.showTranslation && (
           <div
             dir="ltr"
             className="mb-5 rounded-xl border border-[var(--hairline)] bg-[var(--surface)] px-4 py-3 text-center space-y-2"
@@ -499,8 +476,8 @@ export function MoodReader({
           </div>
         )}
 
-        {/* Standalone Bismillah from existing data (Surahs 2–114 except At-Tawbah 9; never in Al-Fatihah 1) */}
-        {showBismillahHeader && (
+        {/* Standalone Bismillah (hidden on load failure; never in Al-Fatihah 1 or At-Tawbah 9) */}
+        {hasVerses && !isLoading && showBismillahHeader && (
           <div className="my-5 py-3 border-y border-[var(--hairline)] text-center">
             <p
               dir="rtl"
@@ -512,11 +489,35 @@ export function MoodReader({
           </div>
         )}
 
-        {/* Loading State */}
+        {/* Loading State OR Localized Load-Failure State (ZERO placeholder ayahs or numbers!) */}
         {isLoading ? (
           <div className="flex flex-col items-center justify-center py-20 gap-3 text-[var(--muted)]">
             <Loader2 className="w-5 h-5 animate-spin text-[var(--accent)]" />
-            <span className="text-[13px]">{t.loadingVerse}</span>
+            <span className={isUrdu ? "urdu-nastaliq text-[14px]" : "text-[13px]"}>
+              {t.loadingVerse}
+            </span>
+          </div>
+        ) : showLoadError ? (
+          <div
+            dir={isUrdu ? "rtl" : "ltr"}
+            className="mx-auto my-10 max-w-[320px] rounded-2xl border border-[var(--hairline)] bg-[var(--surface)] p-6 text-center space-y-4"
+          >
+            <AlertCircle className="mx-auto w-6 h-6 text-[var(--accent)]" />
+            <p
+              className={
+                isUrdu
+                  ? "urdu-nastaliq text-[14.5px] text-[var(--text)]"
+                  : "text-[14px] leading-relaxed text-[var(--text)]"
+              }
+            >
+              {t.loadErrorMessage}
+            </p>
+            <PrimaryButton onClick={onRetry} className="w-full">
+              <RefreshCw className="w-4 h-4" />
+              <span className={isUrdu ? "font-urdu text-[14px] leading-[1.6]" : ""}>
+                {t.retry}
+              </span>
+            </PrimaryButton>
           </div>
         ) : !settings.showTranslation ? (
           /* ARABIC-ONLY VIEW: natural word spacing (text-right, NO text-justify stretched gaps) */

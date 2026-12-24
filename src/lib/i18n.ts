@@ -261,6 +261,8 @@ export interface UiStrings {
   storageUsedLabel: string;
   offlineSurahAudioLabel: string;
   savedOfflineLabel: string;
+  loadErrorMessage: string;
+  searchErrorMessage: string;
 }
 
 const EN_STRINGS: UiStrings = {
@@ -510,6 +512,8 @@ const EN_STRINGS: UiStrings = {
   storageUsedLabel: "Device storage",
   offlineSurahAudioLabel: "Offline audio for this surah",
   savedOfflineLabel: "Saved offline",
+  loadErrorMessage: "Could not load this surah. Check your connection and try again.",
+  searchErrorMessage: "Could not complete your search right now. Please try again.",
 };
 
 const ROMAN_STRINGS: UiStrings = {
@@ -740,6 +744,8 @@ const ROMAN_STRINGS: UiStrings = {
   storageUsedLabel: "Device storage",
   offlineSurahAudioLabel: "Is surah ki offline audio",
   savedOfflineLabel: "Offline mehfooz",
+  loadErrorMessage: "Yeh surah load nahi ho saki. Internet check karein aur dobara koshish karein.",
+  searchErrorMessage: "Is waqt talash mukammal nahi ho saki. Dobara koshish karein.",
 };
 
 const UR_STRINGS: UiStrings = {
@@ -989,6 +995,8 @@ const UR_STRINGS: UiStrings = {
   storageUsedLabel: "ڈیوائس اسٹوریج",
   offlineSurahAudioLabel: "اس سورت کی آف لائن آڈیو",
   savedOfflineLabel: "آف لائن محفوظ",
+  loadErrorMessage: "یہ سورت لوڈ نہیں ہو سکی۔ اپنا انٹرنیٹ چیک کریں اور دوبارہ کوشش کریں۔",
+  searchErrorMessage: "اس وقت تلاش مکمل نہیں ہو سکی۔ براہِ کرم دوبارہ کوشش کریں۔",
 };
 
 const DICTIONARIES: Record<LanguageCode, UiStrings> = {

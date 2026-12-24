@@ -348,6 +348,8 @@ export function ShareCardSheet({
           onChange={(v) => {
             previewAudioRef.current?.pause();
             setIsPreviewPlaying(false);
+            setExportSuccess(false);
+            setExportError(null);
             setMode(v);
           }}
           options={[
