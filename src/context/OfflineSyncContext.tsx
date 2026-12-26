@@ -16,7 +16,8 @@ import { apiUrl } from "@/lib/api-url";
 import {
   DEFAULT_OFFLINE_SYNC_STATE,
   deleteOfflineSyncDatabase,
-  isOfflineSyncFresh,
+  isOfflineSyncComplete,
+  isOfflineSyncOverdue,
   readOfflineSyncState,
   type OfflineLanguagePack,
   type OfflineSyncState,
@@ -32,6 +33,7 @@ export interface OfflineSyncProgress {
 interface OfflineSyncContextValue {
   syncState: OfflineSyncState;
   isReadyOffline: boolean;
+  isSyncOverdue: boolean;
   isDownloading: boolean;
   isUpdating: boolean;
   isDeleting: boolean;
@@ -186,19 +188,29 @@ export function OfflineSyncProvider({ children }: { children: ReactNode }) {
     [ensureWorker, isDeleting, isDownloading, isUpdating, syncState.lastSyncedAt, syncState.status]
   );
 
-  // Automatic daily delta sync check when online (and whenever connectivity returns)
+  // Automatic daily delta sync when online + immediate sync whenever connectivity returns
   useEffect(() => {
-    if (!hydratedRef.current || syncState.status !== "ready") return;
+    if (!hydratedRef.current || !isOfflineSyncComplete(syncState)) return;
     if (!autoCheckedRef.current) {
       autoCheckedRef.current = true;
       checkForUpdates(false);
     }
     const onOnline = () => {
-      checkForUpdates(false);
+      // Per QF Developer Terms §3.1: sync immediately when connectivity returns
+      checkForUpdates(true);
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") {
+        checkForUpdates(false);
+      }
     };
     window.addEventListener("online", onOnline);
-    return () => window.removeEventListener("online", onOnline);
-  }, [checkForUpdates, syncState.status]);
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      window.removeEventListener("online", onOnline);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, [checkForUpdates, syncState]);
 
   const startDownload = useCallback(
     (pack: OfflineLanguagePack, options?: { resume?: boolean }) => {
@@ -264,12 +276,17 @@ export function OfflineSyncProvider({ children }: { children: ReactNode }) {
     }
   }, [isDeleting]);
 
-  const isReadyOffline = useMemo(() => isOfflineSyncFresh(syncState), [syncState]);
+  const isReadyOffline = useMemo(() => isOfflineSyncComplete(syncState), [syncState]);
+  const isSyncOverdue = useMemo(
+    () => isReadyOffline && isOfflineSyncOverdue(syncState),
+    [isReadyOffline, syncState]
+  );
 
   const value = useMemo<OfflineSyncContextValue>(
     () => ({
       syncState,
       isReadyOffline,
+      isSyncOverdue,
       isDownloading,
       isUpdating,
       isDeleting,
@@ -287,6 +304,7 @@ export function OfflineSyncProvider({ children }: { children: ReactNode }) {
       isDeleting,
       isDownloading,
       isReadyOffline,
+      isSyncOverdue,
       isUpdating,
       lastUpdateSummary,
       progress,

@@ -565,6 +565,72 @@ async function applyDeltaMutations(db, mutations, apiBase) {
         tx.oncomplete = () => resolve();
         tx.onerror = () => reject(tx.error);
       });
+    } else if (group === "word_by_word_translations" && typeof resId === "number") {
+      const verseKey = (payload && payload.verse_key) || m.verse_key;
+      if (!verseKey) continue;
+      const key = `${resId}:${verseKey}`;
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction("wbw", "readwrite");
+        const store = tx.objectStore("wbw");
+        if (isDelete && !(payload && typeof payload.position === "number")) {
+          store.delete(key);
+          removed += 1;
+        } else {
+          const req = store.get(key);
+          req.onsuccess = () => {
+            const chapterId = Number.parseInt(String(verseKey).split(":")[0] || "0", 10);
+            const prev = req.result || {
+              key,
+              resourceId: resId,
+              chapterId,
+              verseKey,
+              meanings: {},
+            };
+            const pos = payload && typeof payload.position === "number" ? payload.position : null;
+            if (isDelete && pos !== null) {
+              delete prev.meanings[pos];
+              store.put(prev);
+              removed += 1;
+            } else if (pos !== null && payload && typeof payload.text === "string") {
+              prev.meanings[pos] = payload.text.trim();
+              store.put(prev);
+              applied += 1;
+            }
+          };
+        }
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+    } else if (group === "chapter_recitations" && typeof resId === "number" && payload) {
+      const chapterId = payload.chapter_id;
+      if (!chapterId) continue;
+      const key = `${resId}:${chapterId}`;
+      if (payload.record_type === "chapter_audio_file") {
+        await new Promise((resolve, reject) => {
+          const tx = db.transaction("audio_files", "readwrite");
+          const store = tx.objectStore("audio_files");
+          if (isDelete) {
+            store.delete(key);
+            removed += 1;
+          } else {
+            store.put({
+              key,
+              reciterId: resId,
+              chapterId,
+              audioUrl: payload.audio_url || "",
+              durationMs:
+                typeof payload.duration_ms === "number"
+                  ? payload.duration_ms
+                  : (payload.duration || 0) * 1000,
+              reciterName:
+                (payload.metadata && payload.metadata.artist) || `Reciter #${resId}`,
+            });
+            applied += 1;
+          }
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => reject(tx.error);
+        });
+      }
     }
   }
 
@@ -615,7 +681,12 @@ async function handleCheckDelta(msg) {
   state.lastSyncedAt = Date.now();
   state.verifiedChapters = chapterCount;
   state.verifiedVerses = verseCount;
-  state.lastError = null;
+  if (chapterCount !== EXPECTED_CHAPTERS || verseCount !== EXPECTED_VERSES) {
+    state.status = "error";
+    state.lastError = "Offline copy is incomplete after sync. Please re-download.";
+  } else {
+    state.lastError = null;
+  }
   await writeMetaState(db, state);
 
   self.postMessage({

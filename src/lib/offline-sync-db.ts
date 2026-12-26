@@ -215,16 +215,36 @@ function htmlToParagraphs(raw: string): string[] {
     .filter((line) => line.length > 0);
 }
 
-export function isOfflineSyncFresh(state: OfflineSyncState): boolean {
+/**
+ * Strictly checks whether a complete, verified Content Sync copy exists
+ * (all 114 surahs and 6,236 ayahs). Never allows partial/incomplete downloads.
+ */
+export function isOfflineSyncComplete(state: OfflineSyncState): boolean {
   if (state.status !== "ready") return false;
-  if (
-    state.verifiedChapters !== EXPECTED_CHAPTER_COUNT ||
-    state.verifiedVerses !== EXPECTED_VERSE_COUNT
-  ) {
-    return false;
-  }
-  if (!state.lastSyncedAt) return false;
-  return Date.now() - state.lastSyncedAt < SYNC_MAX_AGE_MS;
+  return (
+    state.verifiedChapters === EXPECTED_CHAPTER_COUNT &&
+    state.verifiedVerses === EXPECTED_VERSE_COUNT
+  );
+}
+
+/**
+ * True when Content Sync is past the 7-day sync cadence (QF Developer Terms §3.1).
+ * Per QF Terms §3.1 & FAQ: when QF is reachable, sync immediately; when unreachable,
+ * keep showing the last complete synced copy even after 7 days.
+ */
+export function isOfflineSyncOverdue(
+  state: OfflineSyncState,
+  nowMs: number = Date.now()
+): boolean {
+  if (!state.lastSyncedAt) return true;
+  return nowMs - state.lastSyncedAt >= SYNC_MAX_AGE_MS;
+}
+
+export function isOfflineSyncFresh(
+  state: OfflineSyncState,
+  nowMs: number = Date.now()
+): boolean {
+  return isOfflineSyncComplete(state) && !isOfflineSyncOverdue(state, nowMs);
 }
 
 export async function readOfflineSyncState(): Promise<OfflineSyncState> {
@@ -262,8 +282,11 @@ export async function deleteOfflineSyncDatabase(): Promise<void> {
 
 /**
  * Reads a complete Surah from the verified offline Content Sync store.
- * Returns null if the store is not ready, expired (>= 7 days), or incomplete.
- * Never returns partial Quran text.
+ * Per Quran Foundation Developer Terms §3.1 & FAQ:
+ * - Never returns partial or incomplete downloads (requires 114 surahs, 6,236 ayahs,
+ *   and all verses of the requested chapter).
+ * - When Quran Foundation is unreachable, keeps serving the last complete synced copy
+ *   even after 7 days (sync runs immediately when connectivity returns).
  */
 export async function readOfflineSurah(
   chapterId: number,
@@ -276,7 +299,7 @@ export async function readOfflineSurah(
   if (!Number.isInteger(chapterId) || chapterId < 1 || chapterId > 114) return null;
 
   const state = await readOfflineSyncState();
-  if (!isOfflineSyncFresh(state)) return null;
+  if (!isOfflineSyncComplete(state)) return null;
 
   const page = Math.max(1, options.page ?? 1);
   const perPage = Math.min(50, Math.max(1, options.perPage ?? 50));

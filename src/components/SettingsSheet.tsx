@@ -76,6 +76,7 @@ export function SettingsSheet({
   const {
     syncState,
     isReadyOffline,
+    isSyncOverdue,
     isDownloading,
     isUpdating,
     isDeleting,
@@ -499,6 +500,12 @@ export function SettingsSheet({
                       </span>
                     )}
                   </div>
+
+                  {isSyncOverdue && (
+                    <p className="text-[12px] text-[var(--muted)]">
+                      Update pending — will sync automatically when online.
+                    </p>
+                  )}
 
                   {lastUpdateSummary && (
                     <p className="text-[12px] text-[var(--muted)]">{lastUpdateSummary}</p>
