@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<data-extraction-rules>
+    <cloud-backup>
+        <!-- Exclude synced Quran Foundation content (WebView IndexedDB) and app-private audio -->
+        <exclude domain="root" path="app_webview" />
+        <exclude domain="file" path="offline-audio" />
+        <exclude domain="file" path="." />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="root" path="app_webview" />
+        <exclude domain="file" path="offline-audio" />
+        <exclude domain="file" path="." />
+    </device-transfer>
+</data-extraction-rules>

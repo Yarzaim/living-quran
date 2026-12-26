@@ -13,6 +13,7 @@ import {
 import { SYNC_CHECK_INTERVAL_MS } from "@/config/sync-resources";
 import { useSettings } from "@/context/SettingsContext";
 import { apiUrl } from "@/lib/api-url";
+import { deleteOfflineSurahAudio } from "@/lib/offline-audio-store";
 import {
   DEFAULT_OFFLINE_SYNC_STATE,
   deleteOfflineSyncDatabase,
@@ -87,8 +88,19 @@ export function OfflineSyncProvider({ children }: { children: ReactNode }) {
         error?: string;
         applied?: number;
         removed?: number;
+        reciterId?: number;
+        chapterId?: number;
       };
       if (!msg?.type) return;
+
+      if (
+        msg.type === "AUDIO_REMOVED" &&
+        typeof msg.reciterId === "number" &&
+        typeof msg.chapterId === "number"
+      ) {
+        void deleteOfflineSurahAudio(msg.reciterId, msg.chapterId);
+        return;
+      }
 
       if (msg.type === "STATE" && msg.state) {
         setSyncState(msg.state);

@@ -13,6 +13,12 @@
 /.wrangler/
 .dev.vars
 
+# android / capacitor local build artifacts
+/android/local.properties
+/android/.gradle/
+/android/build/
+/android/app/build/
+
 # production
 /build
 

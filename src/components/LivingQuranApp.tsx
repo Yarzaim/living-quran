@@ -619,6 +619,7 @@ export function LivingQuranApp({
   // On-demand live audio playback (Arabic + Bilingual EN/UR + Lock-Screen Media Session)
   const audio = useAudioRecitation({
     surahId: activeSurahId,
+    reciterId: settings.reciterId || 6,
     surahTitle: seerah.title.en,
     reciterName: apiData?.audio?.reciterName ?? "",
     audioUrl: apiData?.audio?.audioUrl ?? "",

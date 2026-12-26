@@ -612,6 +612,7 @@ async function applyDeltaMutations(db, mutations, apiBase) {
           if (isDelete) {
             store.delete(key);
             removed += 1;
+            self.postMessage({ type: "AUDIO_REMOVED", reciterId: resId, chapterId });
           } else {
             store.put({
               key,

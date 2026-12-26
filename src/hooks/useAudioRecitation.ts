@@ -9,6 +9,7 @@ import {
   type PublicTranslationAudioSource,
 } from "@/lib/translation-audio";
 import { apiUrl } from "@/lib/api-url";
+import { resolveOfflineArabicAudioUrl } from "@/lib/offline-audio-store";
 import type { AyahTimestamp } from "@/types/surah";
 
 export type SleepTimerMode = "off" | "15m" | "30m" | "45m" | "end_of_surah";
@@ -18,6 +19,7 @@ export type ActiveAudioStep = "arabic" | "en" | "ur";
 
 interface UseAudioRecitationOptions {
   surahId: number;
+  reciterId?: number;
   surahTitle?: string;
   reciterName?: string;
   audioUrl: string;
@@ -78,6 +80,7 @@ const SLEEP_DURATION_SEC: Record<SleepTimerMode, number | null> = {
 
 export function useAudioRecitation({
   surahId,
+  reciterId = 6,
   surahTitle = "",
   reciterName = "",
   audioUrl,
@@ -121,6 +124,7 @@ export function useAudioRecitation({
 
   // Fresh refs for event handlers
   const surahIdRef = useRef(surahId);
+  const reciterIdRef = useRef(reciterId);
   const audioUrlRef = useRef(audioUrl);
   const activeAyahRef = useRef(activeAyah);
   const activeStepRef = useRef<ActiveAudioStep>("arabic");
@@ -144,6 +148,9 @@ export function useAudioRecitation({
   useEffect(() => {
     surahIdRef.current = surahId;
   }, [surahId]);
+  useEffect(() => {
+    reciterIdRef.current = reciterId;
+  }, [reciterId]);
   useEffect(() => {
     audioUrlRef.current = audioUrl;
   }, [audioUrl]);
@@ -340,24 +347,54 @@ export function useAudioRecitation({
       activeStepRef.current = step;
       setActiveStep(step);
 
-      const rawUrl =
-        step === "arabic"
-          ? audioUrlRef.current
-          : getTranslationUrlForAyah(step, surahIdRef.current, ayahNumber);
+      let rawUrl = "";
+      let nextObjectUrl: string | null = null;
+      if (step === "arabic") {
+        // Check app-private offline Arabic recitation first (works in Airplane Mode)
+        const offline = await resolveOfflineArabicAudioUrl(
+          reciterIdRef.current,
+          surahIdRef.current
+        );
+        if (generationRef.current !== gen) {
+          if (offline?.isObjectUrl) URL.revokeObjectURL(offline.url);
+          return;
+        }
+        if (offline) {
+          rawUrl = offline.url;
+          if (offline.isObjectUrl) nextObjectUrl = offline.url;
+        } else {
+          rawUrl = audioUrlRef.current;
+        }
+      } else {
+        // Translation audio is strictly online-only
+        if (typeof navigator !== "undefined" && !navigator.onLine) {
+          completeAyahCycleRef.current?.(ayahNumber);
+          return;
+        }
+        rawUrl = getTranslationUrlForAyah(step, surahIdRef.current, ayahNumber);
+      }
 
       if (!rawUrl) {
+        if (nextObjectUrl) URL.revokeObjectURL(nextObjectUrl);
         setIsPlaying(false);
         return;
       }
 
-      const sourceKey = `${step}:${rawUrl}`;
+      const sourceKey =
+        step === "arabic" && nextObjectUrl
+          ? `arabic:offline:${reciterIdRef.current}:${surahIdRef.current}`
+          : `${step}:${rawUrl}`;
       const ts = step === "arabic" ? getTimestampForAyah(ayahNumber) : undefined;
       const seekSec = step === "arabic" && ts ? ts.timestampFrom / 1000 : 0;
 
       if (loadedSourceKeyRef.current !== sourceKey) {
         el.pause();
-        if (generationRef.current !== gen) return;
+        if (generationRef.current !== gen) {
+          if (nextObjectUrl) URL.revokeObjectURL(nextObjectUrl);
+          return;
+        }
         revokeActiveObjectUrl();
+        if (nextObjectUrl) activeObjectUrlRef.current = nextObjectUrl;
         el.src = rawUrl;
         loadedSourceKeyRef.current = sourceKey;
         pendingSeekSecRef.current = seekSec;
@@ -365,6 +402,7 @@ export function useAudioRecitation({
         el.volume = 1;
         el.load();
       } else {
+        if (nextObjectUrl) URL.revokeObjectURL(nextObjectUrl);
         if (el.readyState >= 1) {
           el.currentTime = seekSec;
           pendingSeekSecRef.current = null;

@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Check, Download, RefreshCw, RotateCcw, Trash2, Upload } from "lucide-react";
 import { SheetShell } from "./SheetShell";
+import { DownloadsSheet } from "./DownloadsSheet";
 import { ListRow, SectionHeading, SegmentedControl } from "./ui/Primitives";
 import {
   useSettings,
@@ -18,6 +19,7 @@ import {
   PACK_ESTIMATED_DOWNLOAD_MB,
   type OfflineLanguagePack,
 } from "@/lib/offline-sync-db";
+import { formatBytes, readDownloadedAudioList } from "@/lib/offline-audio-store";
 import { getUiStrings } from "@/lib/i18n";
 import type { ApiVerseItem, DataProvider, LanguageCode } from "@/types/surah";
 
@@ -89,6 +91,8 @@ export function SettingsSheet({
   } = useOfflineSync();
 
   const [showAdvanced, setShowAdvanced] = useState(false);
+  const [showDownloads, setShowDownloads] = useState(false);
+  const [audioDownloadSummary, setAudioDownloadSummary] = useState({ count: 0, bytes: 0 });
   const [activePicker, setActivePicker] = useState<PickerKind>(null);
   const [confirmReset, setConfirmReset] = useState(false);
   const [confirmDeleteOffline, setConfirmDeleteOffline] = useState(false);
@@ -101,6 +105,15 @@ export function SettingsSheet({
       setSelectedPack(syncState.languagePack);
     }
   }, [syncState.status, syncState.languagePack, syncState.completedResources.length]);
+
+  useEffect(() => {
+    if (!isOpen && !showDownloads) return;
+    const list = readDownloadedAudioList();
+    setAudioDownloadSummary({
+      count: list.length,
+      bytes: list.reduce((sum, item) => sum + item.byteSize, 0),
+    });
+  }, [isOpen, showDownloads]);
   const [backupNotice, setBackupNotice] = useState<string | null>(null);
   const importInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -619,6 +632,27 @@ export function SettingsSheet({
                 </div>
               )}
             </div>
+
+            <div className="border-t border-b border-[var(--hairline)]">
+              <ListRow
+                dir={isUrdu ? "rtl" : "ltr"}
+                title={
+                  isUrdu
+                    ? "آف لائن عربی تلاوت"
+                    : lang === "roman"
+                    ? "Offline Arabi Tilawat"
+                    : "Offline Arabic recitations"
+                }
+                subtitle={
+                  audioDownloadSummary.count > 0
+                    ? `${audioDownloadSummary.count} downloaded · ${formatBytes(
+                        audioDownloadSummary.bytes
+                      )}`
+                    : "Download surahs for Airplane Mode · Translation audio is online only"
+                }
+                onClick={() => setShowDownloads(true)}
+              />
+            </div>
           </section>
 
           {/* GROUP 3: YOUR DATA (Backup + Storage + Credits) */}
@@ -767,6 +801,12 @@ export function SettingsSheet({
           </div>
         )}
       </SheetShell>
+
+      <DownloadsSheet
+        isOpen={showDownloads}
+        onClose={() => setShowDownloads(false)}
+        reciters={catalog.reciters}
+      />
     </>
   );
 }
