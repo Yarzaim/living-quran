@@ -1,7 +1,7 @@
 "use client";
 
-import { useRef, useState } from "react";
-import { Check, Download, RotateCcw, Trash2, Upload } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Check, Download, RefreshCw, RotateCcw, Trash2, Upload } from "lucide-react";
 import { SheetShell } from "./SheetShell";
 import { ListRow, SectionHeading, SegmentedControl } from "./ui/Primitives";
 import {
@@ -12,7 +12,12 @@ import {
 } from "@/context/SettingsContext";
 import { useBookmarks, type BookmarkRecord } from "@/context/BookmarksContext";
 import { useJournal, type JournalEntry } from "@/context/JournalContext";
+import { useOfflineSync } from "@/context/OfflineSyncContext";
 import { useProgress, type ReadingProgressState } from "@/context/ProgressContext";
+import {
+  PACK_ESTIMATED_DOWNLOAD_MB,
+  type OfflineLanguagePack,
+} from "@/lib/offline-sync-db";
 import { getUiStrings } from "@/lib/i18n";
 import type { ApiVerseItem, DataProvider, LanguageCode } from "@/types/surah";
 
@@ -68,11 +73,33 @@ export function SettingsSheet({
   const { bookmarks, lastRead, replaceAllBookmarks, replaceLastRead } = useBookmarks();
   const { entries: journalEntries, replaceAllEntries } = useJournal();
   const { progress, replaceProgress } = useProgress();
+  const {
+    syncState,
+    isReadyOffline,
+    isDownloading,
+    isUpdating,
+    isDeleting,
+    progress: syncProgress,
+    lastUpdateSummary,
+    startDownload,
+    cancelDownload,
+    checkForUpdates,
+    deleteOfflineData,
+  } = useOfflineSync();
 
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [activePicker, setActivePicker] = useState<PickerKind>(null);
   const [confirmReset, setConfirmReset] = useState(false);
+  const [confirmDeleteOffline, setConfirmDeleteOffline] = useState(false);
+  const [selectedPack, setSelectedPack] = useState<OfflineLanguagePack>("both");
   const [clearedToast, setClearedToast] = useState(false);
+
+  // Sync pack selector with persisted downloaded pack once hydrated
+  useEffect(() => {
+    if (syncState.status === "ready" || syncState.completedResources.length > 0) {
+      setSelectedPack(syncState.languagePack);
+    }
+  }, [syncState.status, syncState.languagePack, syncState.completedResources.length]);
   const [backupNotice, setBackupNotice] = useState<string | null>(null);
   const importInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -393,6 +420,197 @@ export function SettingsSheet({
                 isUrdu={isUrdu}
                 onChange={(v) => updateSetting("autoAdvance", v)}
               />
+            </div>
+          </section>
+
+          {/* OFFLINE READING (Quran Foundation Content Sync) */}
+          <section className="space-y-4">
+            <SectionHeading dir={isUrdu ? "rtl" : "ltr"}>
+              {isUrdu ? "آف لائن مطالعہ" : lang === "roman" ? "Offline mutala" : "Offline reading"}
+            </SectionHeading>
+
+            <div className="space-y-3 rounded-2xl border border-[var(--hairline)] bg-[var(--surface)] p-4">
+              <div className="space-y-1.5">
+                <p
+                  dir={isUrdu ? "rtl" : "ltr"}
+                  className={
+                    isUrdu
+                      ? "urdu-nastaliq text-[13.5px] text-[var(--muted)]"
+                      : "text-[12.5px] text-[var(--muted)]"
+                  }
+                >
+                  {isUrdu
+                    ? "عربی قرآن، ترجمہ، تفسیر، لفظی معانی اور قاری کے اوقات شامل ہیں۔"
+                    : lang === "roman"
+                    ? "Arabi Quran, tarjuma, tafsir, lafzi ma'ani aur qari ke auqaat shamil hain."
+                    : "Includes Arabic Quran, translation, tafsir, word meanings, and ayah timestamps."}
+                </p>
+
+                <SegmentedControl<OfflineLanguagePack>
+                  ariaLabel="Offline language pack"
+                  value={selectedPack}
+                  onChange={(val) => setSelectedPack(val)}
+                  options={[
+                    { value: "en", label: `English (~${PACK_ESTIMATED_DOWNLOAD_MB.en} MB)` },
+                    { value: "ur", label: `اردو (~${PACK_ESTIMATED_DOWNLOAD_MB.ur} MB)` },
+                    { value: "both", label: `Both (~${PACK_ESTIMATED_DOWNLOAD_MB.both} MB)` },
+                  ]}
+                />
+              </div>
+
+              {isDownloading && syncProgress ? (
+                <div className="space-y-2 pt-1">
+                  <div className="flex items-center justify-between gap-2 text-[12px] text-[var(--muted)]">
+                    <span className="truncate">
+                      {syncProgress.totalSteps > 0
+                        ? `${syncProgress.step}/${syncProgress.totalSteps} · ${syncProgress.label}`
+                        : syncProgress.label}
+                    </span>
+                    <span dir="ltr" className="font-medium text-[var(--text)]">
+                      {syncProgress.percent}%
+                    </span>
+                  </div>
+                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--track)]">
+                    <div
+                      className="h-full rounded-full bg-[var(--accent)] transition-all duration-200"
+                      style={{ width: `${Math.max(2, syncProgress.percent)}%` }}
+                    />
+                  </div>
+                  <div className="flex justify-end">
+                    <button
+                      type="button"
+                      onClick={cancelDownload}
+                      className="min-h-[36px] rounded-xl border border-[var(--hairline)] px-3 text-[12.5px] text-[var(--muted)] hover:text-[var(--text)]"
+                    >
+                      {t.cancel}
+                    </button>
+                  </div>
+                </div>
+              ) : isReadyOffline ? (
+                <div className="space-y-3 pt-1">
+                  <div className="flex items-center justify-between gap-2 text-[12.5px]">
+                    <span className="font-medium text-[var(--accent)]">
+                      Ready · {syncState.verifiedChapters} surahs ·{" "}
+                      {syncState.verifiedVerses.toLocaleString()} ayahs
+                    </span>
+                    {syncState.lastSyncedAt && (
+                      <span className="text-[11.5px] text-[var(--muted)]">
+                        {new Date(syncState.lastSyncedAt).toLocaleDateString()}
+                      </span>
+                    )}
+                  </div>
+
+                  {lastUpdateSummary && (
+                    <p className="text-[12px] text-[var(--muted)]">{lastUpdateSummary}</p>
+                  )}
+
+                  <div dir="ltr" className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={isUpdating}
+                      onClick={() => checkForUpdates(true)}
+                      className="min-h-[40px] flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl border border-[var(--hairline)] bg-[var(--bg)] px-3 text-[12.5px] font-medium text-[var(--text)] hover:border-[var(--accent-border)] disabled:opacity-50"
+                    >
+                      <RefreshCw
+                        className={`w-3.5 h-3.5 text-[var(--accent)] ${
+                          isUpdating ? "animate-spin" : ""
+                        }`}
+                      />
+                      <span>{isUpdating ? "Checking..." : "Check for updates"}</span>
+                    </button>
+
+                    {selectedPack !== syncState.languagePack && (
+                      <button
+                        type="button"
+                        onClick={() => startDownload(selectedPack, { resume: false })}
+                        className="min-h-[40px] inline-flex items-center justify-center gap-1.5 rounded-xl bg-[var(--accent)] px-3 text-[12.5px] font-semibold text-[var(--accent-ink)]"
+                      >
+                        <Download className="w-3.5 h-3.5" />
+                        <span>Download (~{PACK_ESTIMATED_DOWNLOAD_MB[selectedPack]} MB)</span>
+                      </button>
+                    )}
+                  </div>
+
+                  {confirmDeleteOffline ? (
+                    <div className="rounded-xl border border-[var(--hairline)] bg-[var(--bg)] p-3 space-y-2">
+                      <p className="text-[12.5px] text-[var(--text)]">
+                        Delete downloaded offline Quran data? Your bookmarks and notes will not be
+                        affected.
+                      </p>
+                      <div dir="ltr" className="flex items-center justify-end gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteOffline(false)}
+                          className="min-h-[36px] rounded-xl border border-[var(--hairline)] px-3 text-[12.5px] text-[var(--muted)]"
+                        >
+                          {t.cancel}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={isDeleting}
+                          onClick={async () => {
+                            await deleteOfflineData();
+                            setConfirmDeleteOffline(false);
+                          }}
+                          className="min-h-[36px] rounded-xl bg-[var(--accent)] px-3 text-[12.5px] font-semibold text-[var(--accent-ink)] disabled:opacity-50"
+                        >
+                          {isDeleting ? "Deleting..." : "Delete offline data"}
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setConfirmDeleteOffline(true)}
+                      className="w-full min-h-[40px] inline-flex items-center justify-center gap-1.5 rounded-xl border border-[var(--hairline)] px-3 text-[12.5px] text-[var(--muted)] hover:text-[var(--text)]"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      <span>Delete offline data</span>
+                    </button>
+                  )}
+                </div>
+              ) : (
+                <div className="space-y-2.5 pt-1">
+                  {syncState.lastError && (
+                    <p className="text-[12px] text-[var(--accent)]">{syncState.lastError}</p>
+                  )}
+
+                  {syncState.completedResources.length > 0 &&
+                  syncState.languagePack === selectedPack ? (
+                    <div dir="ltr" className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => startDownload(selectedPack, { resume: true })}
+                        className="min-h-[44px] flex-1 inline-flex items-center justify-center gap-2 rounded-xl bg-[var(--accent)] px-3 text-[13px] font-semibold text-[var(--accent-ink)]"
+                      >
+                        <Download className="w-4 h-4" />
+                        <span>
+                          Resume download ({syncState.completedResources.length}/
+                          {syncState.totalResources || "?"})
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => startDownload(selectedPack, { resume: false })}
+                        className="min-h-[44px] rounded-xl border border-[var(--hairline)] px-3 text-[12.5px] text-[var(--muted)]"
+                      >
+                        Restart
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => startDownload(selectedPack, { resume: false })}
+                      className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 rounded-xl bg-[var(--accent)] px-4 text-[13.5px] font-semibold text-[var(--accent-ink)]"
+                    >
+                      <Download className="w-4 h-4" />
+                      <span>
+                        Download for offline (~{PACK_ESTIMATED_DOWNLOAD_MB[selectedPack]} MB)
+                      </span>
+                    </button>
+                  )}
+                </div>
+              )}
             </div>
           </section>
 

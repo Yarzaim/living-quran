@@ -1,4 +1,4 @@
-const SHELL_CACHE = "living-quran-shell-v4";
+const SHELL_CACHE = "living-quran-shell-v5";
 const API_CACHE = "living-quran-api-v3";
 // Strictly under 7 days (6 days) across server, CDN, and Service Worker combined
 const MAX_QF_AGE_MS = 6 * 24 * 60 * 60 * 1000;
@@ -103,10 +103,12 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
 
-  // Never intercept Range streaming requests (206 Partial Content), audio proxy, or search queries
+  // Never intercept Range streaming requests (206 Partial Content), audio proxy, sync streams, or search queries
   if (
     request.headers.has("range") ||
     url.pathname.startsWith("/api/audio-proxy") ||
+    url.pathname.startsWith("/api/sync/") ||
+    url.pathname.startsWith("/api/translation-audio-sources") ||
     url.pathname.startsWith("/api/search")
   ) {
     return;

@@ -14,6 +14,7 @@ import { useJournal } from "@/context/JournalContext";
 import { useProgress } from "@/context/ProgressContext";
 import { useAudioRecitation } from "@/hooks/useAudioRecitation";
 import { apiUrl } from "@/lib/api-url";
+import { readOfflineSurah } from "@/lib/offline-sync-db";
 import { getUiStrings } from "@/lib/i18n";
 import type { PublicTranslationAudioSource } from "@/lib/translation-audio";
 import type {
@@ -305,7 +306,29 @@ export function LivingQuranApp({
     setIsReaderScrolled(false);
 
     async function loadSurahPage1() {
+      const wordLang: "en" | "ur" = settings.lang === "ur" ? "ur" : "en";
+      const tryOfflineFallback = async () => {
+        const offlineJson = await readOfflineSurah(activeSurahId, {
+          page: 1,
+          perPage: 50,
+          wordLang,
+        });
+        if (cancelled) return true;
+        if (offlineJson && offlineJson.verses && offlineJson.verses.length > 0) {
+          setApiData(offlineJson);
+          setLoadedVerses(offlineJson.verses);
+          return true;
+        }
+        return false;
+      };
+
       try {
+        // When offline, read immediately from the verified Content Sync store
+        if (typeof navigator !== "undefined" && !navigator.onLine) {
+          const servedOffline = await tryOfflineFallback();
+          if (servedOffline) return;
+        }
+
         const res = await fetch(
           apiUrl(`/api/surah/${activeSurahId}?${buildSurahQuery(1)}`),
           {
@@ -315,21 +338,28 @@ export function LivingQuranApp({
         const json = (await res.json()) as SurahApiResponse;
         if (cancelled) return;
 
-        setApiData(json);
         if (json.configured && json.verses && json.verses.length > 0) {
+          setApiData(json);
           setLoadedVerses(json.verses);
         } else {
-          setActiveAyah(1);
+          const servedOffline = await tryOfflineFallback();
+          if (!servedOffline && !cancelled) {
+            setApiData(json);
+            setActiveAyah(1);
+          }
         }
       } catch {
         if (cancelled) return;
-        setApiData({
-          configured: false,
-          provider: "unconfigured",
-          error: "load_failed",
-        });
-        setLoadedVerses([]);
-        setActiveAyah(1);
+        const servedOffline = await tryOfflineFallback();
+        if (!servedOffline && !cancelled) {
+          setApiData({
+            configured: false,
+            provider: "unconfigured",
+            error: "load_failed",
+          });
+          setLoadedVerses([]);
+          setActiveAyah(1);
+        }
       } finally {
         if (!cancelled) {
           setIsLoadingApi(false);
@@ -349,12 +379,22 @@ export function LivingQuranApp({
       if (startPage > targetPage) return;
       setIsLoadingMore(true);
       try {
+        const wordLang: "en" | "ur" = settings.lang === "ur" ? "ur" : "en";
         for (let page = startPage; page <= targetPage; page++) {
-          const res = await fetch(apiUrl(`/api/surah/${surahId}?${buildSurahQuery(page)}`), {
-            cache: "no-store",
-          });
-          const json = (await res.json()) as SurahApiResponse;
-          if (!json.configured || !json.verses || json.verses.length === 0) break;
+          let json: SurahApiResponse | null = null;
+          if (typeof navigator !== "undefined" && !navigator.onLine) {
+            json = await readOfflineSurah(surahId, { page, perPage: 50, wordLang });
+          } else {
+            try {
+              const res = await fetch(apiUrl(`/api/surah/${surahId}?${buildSurahQuery(page)}`), {
+                cache: "no-store",
+              });
+              json = (await res.json()) as SurahApiResponse;
+            } catch {
+              json = await readOfflineSurah(surahId, { page, perPage: 50, wordLang });
+            }
+          }
+          if (!json || !json.configured || !json.verses || json.verses.length === 0) break;
 
           setLoadedVerses((prev) => {
             const seen = new Set(prev.map((v) => v.number));

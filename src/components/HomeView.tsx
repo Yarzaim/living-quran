@@ -27,6 +27,7 @@ import {
   SectionHeading,
 } from "./ui/Primitives";
 import { apiUrl } from "@/lib/api-url";
+import { readOfflineSingleVerse } from "@/lib/offline-sync-db";
 import { getUiStrings } from "@/lib/i18n";
 import type { ApiVerseItem, LocalizedText, SurahApiResponse } from "@/types/surah";
 
@@ -161,19 +162,44 @@ export function HomeView({
     if (settings.enTranslationId) params.set("en_tr_id", String(settings.enTranslationId));
     if (settings.urTranslationId) params.set("ur_tr_id", String(settings.urTranslationId));
 
-    fetch(apiUrl(`/api/surah/${todayMoment.surahId}?${params.toString()}`))
-      .then((r) => (r.ok ? r.json() : null))
-      .then((json: SurahApiResponse | null) => {
-        if (cancelled || !json?.verses) return;
-        const found = json.verses.find((v) => v.number === todayMoment.ayahNumber) ?? null;
-        setTodayVerse(found);
-      })
-      .catch(() => {
-        // Handled quietly in UI
-      })
-      .finally(() => {
+    const loadToday = async () => {
+      try {
+        if (typeof navigator !== "undefined" && !navigator.onLine) {
+          const offlineVerse = await readOfflineSingleVerse(
+            todayMoment.surahId,
+            todayMoment.ayahNumber
+          );
+          if (!cancelled && offlineVerse) {
+            setTodayVerse(offlineVerse);
+            return;
+          }
+        }
+        const res = await fetch(apiUrl(`/api/surah/${todayMoment.surahId}?${params.toString()}`));
+        const json = res.ok ? ((await res.json()) as SurahApiResponse) : null;
+        if (!cancelled && json?.verses) {
+          const found = json.verses.find((v) => v.number === todayMoment.ayahNumber) ?? null;
+          if (found) {
+            setTodayVerse(found);
+            return;
+          }
+        }
+        const fallback = await readOfflineSingleVerse(
+          todayMoment.surahId,
+          todayMoment.ayahNumber
+        );
+        if (!cancelled && fallback) setTodayVerse(fallback);
+      } catch {
+        const fallback = await readOfflineSingleVerse(
+          todayMoment.surahId,
+          todayMoment.ayahNumber
+        );
+        if (!cancelled && fallback) setTodayVerse(fallback);
+      } finally {
         if (!cancelled) setTodayLoading(false);
-      });
+      }
+    };
+
+    void loadToday();
 
     return () => {
       cancelled = true;
