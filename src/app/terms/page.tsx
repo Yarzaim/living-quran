@@ -37,13 +37,14 @@ export default function TermsPage() {
           <p className="text-[14.5px] text-[var(--muted)]">
             Quranic Arabic text, translations, tafsir, word-by-word data, and Arabic recitation
             audio are provided by <strong>Quran Foundation</strong> via the official Quran
-            Foundation APIs and remain subject to their respective rights and terms. Optional spoken
-            English and Urdu translation audio streams are proxied unaltered from{" "}
-            <strong>EveryAyah.com</strong> with <code className="text-[13px]">no-store</code>{" "}
-            headers (never stored offline). Formal redistribution permission from EveryAyah.com and
-            the respective readers is currently <strong>pending</strong>; any source whose
-            permission is declined or disabled is immediately removed from the app and blocked by
-            our proxy.
+            Foundation APIs and Content Sync and remain subject to their respective rights and
+            terms. Optional spoken English and Urdu translation audio sources are proxied unaltered
+            from <strong>EveryAyah.com</strong>. On Android, user-requested offline Arabic
+            recitations and approved English/Urdu translation audio downloads are stored privately
+            inside the app for personal offline listening only, are excluded from Android device
+            backups, and cannot be exported or redistributed. Any source whose permission is
+            revoked or disabled on our server is immediately removed from the app and blocked by our
+            proxy.
           </p>
         </section>
 

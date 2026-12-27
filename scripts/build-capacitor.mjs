@@ -5,6 +5,8 @@ import { spawnSync } from "node:child_process";
 const ROOT = process.cwd();
 const API_DIR = path.join(ROOT, "src", "app", "api");
 const BACKUP_DIR = path.join(ROOT, ".capacitor-api-backup");
+const RELEASES_DIR = path.join(ROOT, "public", "releases");
+const RELEASES_BACKUP_DIR = path.join(ROOT, ".capacitor-releases-backup");
 
 function validateApiBaseUrl(rawValue) {
   const raw = (rawValue || "").trim();
@@ -57,10 +59,15 @@ if (fs.existsSync(BACKUP_DIR)) {
 }
 
 let movedApi = false;
+let movedReleases = false;
 try {
   if (fs.existsSync(API_DIR)) {
     fs.renameSync(API_DIR, BACKUP_DIR);
     movedApi = true;
+  }
+  if (fs.existsSync(RELEASES_DIR)) {
+    fs.renameSync(RELEASES_DIR, RELEASES_BACKUP_DIR);
+    movedReleases = true;
   }
 
   const env = {
@@ -83,5 +90,8 @@ try {
 } finally {
   if (movedApi && fs.existsSync(BACKUP_DIR)) {
     fs.renameSync(BACKUP_DIR, API_DIR);
+  }
+  if (movedReleases && fs.existsSync(RELEASES_BACKUP_DIR)) {
+    fs.renameSync(RELEASES_BACKUP_DIR, RELEASES_DIR);
   }
 }

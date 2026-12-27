@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Check, Download, Trash2, X } from "lucide-react";
 import { SheetShell } from "./SheetShell";
-import { ListRow, SectionHeading } from "./ui/Primitives";
+import { ListRow, SectionHeading, SegmentedControl } from "./ui/Primitives";
 import type { ResourceOption } from "./SettingsSheet";
 import { useSettings } from "@/context/SettingsContext";
 import { QURAN_SURAH_INDEX } from "@/data/quran-index";
@@ -11,18 +11,24 @@ import { getUiStrings } from "@/lib/i18n";
 import {
   deleteAllOfflineAudio,
   deleteOfflineSurahAudio,
+  deleteOfflineTranslationSurahAudio,
   downloadOfflineSurahAudio,
+  downloadOfflineTranslationSurahAudio,
   formatBytes,
   makeAudioKey,
   readDownloadedAudioList,
+  readDownloadedTranslationList,
   type AudioDownloadProgress,
   type DownloadedSurahAudio,
+  type DownloadedTranslationSurah,
 } from "@/lib/offline-audio-store";
+import type { PublicTranslationAudioSource } from "@/lib/translation-audio";
 
 interface DownloadsSheetProps {
   isOpen: boolean;
   onClose: () => void;
   reciters: ResourceOption[];
+  translationAudioSources?: PublicTranslationAudioSource[];
 }
 
 const FALLBACK_RECITERS: ResourceOption[] = [
@@ -32,18 +38,34 @@ const FALLBACK_RECITERS: ResourceOption[] = [
   { id: 3, name: "Abdur-Rahman as-Sudais" },
 ];
 
-export function DownloadsSheet({ isOpen, onClose, reciters }: DownloadsSheetProps) {
+export function DownloadsSheet({
+  isOpen,
+  onClose,
+  reciters,
+  translationAudioSources = [],
+}: DownloadsSheetProps) {
   const { settings } = useSettings();
   const lang = settings.lang;
   const isUrdu = lang === "ur";
   const t = getUiStrings(lang);
 
+  const downloadableTrSources = useMemo(
+    () => translationAudioSources.filter((s) => s.allowDownload),
+    [translationAudioSources]
+  );
+
+  const [tab, setTab] = useState<"arabic" | "translation">("arabic");
   const reciterOptions = reciters.length > 0 ? reciters : FALLBACK_RECITERS;
   const [selectedReciterId, setSelectedReciterId] = useState<number>(settings.reciterId || 6);
+  const [selectedTrSourceId, setSelectedTrSourceId] = useState<string>(
+    downloadableTrSources[0]?.id ?? "en-ibrahim-walk"
+  );
   const [showReciterPicker, setShowReciterPicker] = useState(false);
   const [query, setQuery] = useState("");
   const [downloads, setDownloads] = useState<DownloadedSurahAudio[]>([]);
+  const [trDownloads, setTrDownloads] = useState<DownloadedTranslationSurah[]>([]);
   const [activeProgress, setActiveProgress] = useState<Record<string, AudioDownloadProgress>>({});
+  const [trProgress, setTrProgress] = useState<Record<string, number>>({});
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [confirmDeleteAll, setConfirmDeleteAll] = useState(false);
 
@@ -52,9 +74,70 @@ export function DownloadsSheet({ isOpen, onClose, reciters }: DownloadsSheetProp
   useEffect(() => {
     if (!isOpen) return;
     setDownloads(readDownloadedAudioList());
+    setTrDownloads(readDownloadedTranslationList());
     setSelectedReciterId(settings.reciterId || 6);
+    if (
+      downloadableTrSources.length > 0 &&
+      !downloadableTrSources.some((s) => s.id === selectedTrSourceId)
+    ) {
+      setSelectedTrSourceId(downloadableTrSources[0].id);
+    }
     setErrorMsg(null);
-  }, [isOpen, settings.reciterId]);
+  }, [isOpen, settings.reciterId, downloadableTrSources, selectedTrSourceId]);
+
+  const activeTrSource = useMemo(
+    () => downloadableTrSources.find((s) => s.id === selectedTrSourceId) ?? downloadableTrSources[0] ?? null,
+    [downloadableTrSources, selectedTrSourceId]
+  );
+
+  const trDownloadMap = useMemo(() => {
+    const map = new Map<string, DownloadedTranslationSurah>();
+    for (const item of trDownloads) map.set(item.key, item);
+    return map;
+  }, [trDownloads]);
+
+  const handleDownloadTranslation = async (surahId: number, ayahCount: number) => {
+    if (!activeTrSource) return;
+    const key = `${activeTrSource.id}:${surahId}`;
+    if (abortMapRef.current.has(key)) return;
+    const controller = new AbortController();
+    abortMapRef.current.set(key, controller);
+    setErrorMsg(null);
+    setTrProgress((prev) => ({ ...prev, [key]: 2 }));
+    try {
+      await downloadOfflineTranslationSurahAudio({
+        source: activeTrSource,
+        surahId,
+        ayahCount,
+        signal: controller.signal,
+        onProgress: (pct) => setTrProgress((prev) => ({ ...prev, [key]: pct })),
+      });
+      setTrDownloads(readDownloadedTranslationList());
+    } catch (err) {
+      if (!(err instanceof DOMException && err.name === "AbortError")) {
+        setErrorMsg(err instanceof Error ? err.message : "Could not download translation audio.");
+      }
+    } finally {
+      abortMapRef.current.delete(key);
+      setTrProgress((prev) => {
+        const next = { ...prev };
+        delete next[key];
+        return next;
+      });
+    }
+  };
+
+  const handleCancelTranslation = (surahId: number) => {
+    if (!activeTrSource) return;
+    const key = `${activeTrSource.id}:${surahId}`;
+    abortMapRef.current.get(key)?.abort();
+    abortMapRef.current.delete(key);
+  };
+
+  const handleDeleteTranslation = async (sourceId: string, surahId: number) => {
+    await deleteOfflineTranslationSurahAudio(sourceId, surahId);
+    setTrDownloads(readDownloadedTranslationList());
+  };
 
   const activeReciter = useMemo(() => {
     return (
@@ -174,11 +257,152 @@ export function DownloadsSheet({ isOpen, onClose, reciters }: DownloadsSheetProp
         <div className="space-y-5">
           {/* Credits & policy notice */}
           <p className="text-[12.5px] leading-relaxed text-[var(--muted)]">
-            Arabic recitations provided via Quran Foundation. Translation audio stays online only.
-            Downloaded audio is stored privately inside the app and cannot be exported.
+            Arabic recitations via Quran Foundation; English &amp; Urdu translation audio via
+            EveryAyah.com. Downloaded audio stays private inside the app and cannot be exported.
           </p>
 
-          {/* Reciter selector */}
+          {downloadableTrSources.length > 0 && (
+            <SegmentedControl<"arabic" | "translation">
+              ariaLabel="Audio download type"
+              value={tab}
+              onChange={(v) => setTab(v)}
+              options={[
+                { value: "arabic", label: "Arabic Recitation" },
+                { value: "translation", label: "EN / UR Translation" },
+              ]}
+            />
+          )}
+
+          {tab === "translation" && activeTrSource ? (
+            <>
+              <section className="space-y-2">
+                <SectionHeading dir={isUrdu ? "rtl" : "ltr"}>Translation Voice</SectionHeading>
+                <div className="divide-y divide-[var(--hairline)] border-t border-b border-[var(--hairline)]">
+                  {downloadableTrSources.map((src) => {
+                    const active = src.id === activeTrSource.id;
+                    return (
+                      <button
+                        key={src.id}
+                        type="button"
+                        onClick={() => setSelectedTrSourceId(src.id)}
+                        className="w-full min-h-[48px] flex items-center justify-between gap-3 py-2.5 text-left"
+                      >
+                        <div className="min-w-0">
+                          <p
+                            className={`text-[13.5px] truncate ${
+                              active ? "font-semibold text-[var(--accent)]" : "text-[var(--text)]"
+                            }`}
+                          >
+                            {src.label}
+                          </p>
+                          <p className="text-[11.5px] text-[var(--muted)] truncate">
+                            {src.creditText}
+                          </p>
+                        </div>
+                        {active && <Check className="w-4 h-4 text-[var(--accent)] shrink-0" />}
+                      </button>
+                    );
+                  })}
+                </div>
+              </section>
+
+              {errorMsg && <p className="text-[12.5px] text-[var(--accent)]">{errorMsg}</p>}
+
+              <div>
+                <input
+                  type="search"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder="Filter surahs by name or number..."
+                  className="w-full min-h-[44px] rounded-xl border border-[var(--hairline)] bg-[var(--surface)] px-3.5 text-[14px] text-[var(--text)] placeholder:text-[var(--muted)] focus:border-[var(--accent-border)] focus:outline-none"
+                />
+              </div>
+
+              <div className="divide-y divide-[var(--hairline)] border-t border-[var(--hairline)]">
+                {filteredSurahs.map((surah) => {
+                  const key = `${activeTrSource.id}:${surah.id}`;
+                  const existing = trDownloadMap.get(key);
+                  const pct = trProgress[key];
+                  return (
+                    <div
+                      key={surah.id}
+                      className="py-3 flex items-center justify-between gap-3 min-h-[56px]"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-baseline gap-2">
+                          <span className="text-[12px] text-[var(--muted)] tabular-nums">
+                            {surah.id}
+                          </span>
+                          <p className="text-[14.5px] font-medium text-[var(--text)] truncate">
+                            {surah.name}
+                          </p>
+                        </div>
+                        {typeof pct === "number" ? (
+                          <div className="mt-1.5 space-y-1">
+                            <div className="flex items-center justify-between text-[11.5px] text-[var(--muted)]">
+                              <span>Downloading ayahs...</span>
+                              <span>{pct}%</span>
+                            </div>
+                            <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--track)]">
+                              <div
+                                className="h-full rounded-full bg-[var(--accent)] transition-all duration-150"
+                                style={{ width: `${Math.max(4, pct)}%` }}
+                              />
+                            </div>
+                          </div>
+                        ) : existing ? (
+                          <p className="text-[12px] text-[var(--accent)] truncate">
+                            {formatBytes(existing.byteSize)} · {activeTrSource.reader}
+                          </p>
+                        ) : (
+                          <p className="text-[12px] text-[var(--muted)]">
+                            {surah.ayahCount} ayahs
+                          </p>
+                        )}
+                      </div>
+
+                      <div dir="ltr" className="shrink-0">
+                        {typeof pct === "number" ? (
+                          <button
+                            type="button"
+                            onClick={() => handleCancelTranslation(surah.id)}
+                            className="min-h-[38px] inline-flex items-center justify-center gap-1 rounded-xl border border-[var(--hairline)] px-2.5 text-[12px] text-[var(--muted)]"
+                          >
+                            <X className="w-3.5 h-3.5" />
+                            <span>Cancel</span>
+                          </button>
+                        ) : existing ? (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              void handleDeleteTranslation(existing.sourceId, existing.surahId)
+                            }
+                            className="min-h-[38px] inline-flex items-center justify-center gap-1 rounded-xl border border-[var(--hairline)] px-2.5 text-[12px] text-[var(--muted)]"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                            <span>Delete</span>
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              void handleDownloadTranslation(surah.id, surah.ayahCount)
+                            }
+                            className="min-h-[38px] inline-flex items-center justify-center gap-1.5 rounded-xl border border-[var(--hairline)] bg-[var(--surface)] px-3 text-[12.5px] font-medium text-[var(--text)]"
+                          >
+                            <Download className="w-3.5 h-3.5 text-[var(--accent)]" />
+                            <span>Download</span>
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </>
+          ) : (
+            <>
+              {/* Reciter selector */}
           <section className="space-y-2">
             <SectionHeading dir={isUrdu ? "rtl" : "ltr"}>
               {isUrdu ? "قاری" : lang === "roman" ? "Qari" : "Reciter"}
@@ -339,6 +563,8 @@ export function DownloadsSheet({ isOpen, onClose, reciters }: DownloadsSheetProp
               );
             })}
           </div>
+            </>
+          )}
         </div>
       </SheetShell>
 

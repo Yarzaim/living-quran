@@ -73,22 +73,26 @@ export default function PrivacyPolicyPage() {
             <code className="text-[13px]">/api/audio-proxy</code>), which fetch content from the
             Quran Foundation Content API, QuranicAudio, and (when spoken English/Urdu translation
             audio is selected) EveryAyah.com. Standard hosting access logs (such as IP address,
-            request path, and timestamp) may be recorded by our hosting provider [INPUT NEEDED:
-            Hosting provider name, e.g., Vercel] in accordance with their standard infrastructure
-            logging policies.
+            request path, and timestamp) may be recorded by our hosting provider (Cloudflare
+            Workers) in accordance with their standard infrastructure logging policies.
           </p>
         </section>
 
         <section className="space-y-2">
-          <h2 className="text-lg font-semibold">4. Temporary Caching</h2>
+          <h2 className="text-lg font-semibold">4. Temporary Caching &amp; Private Offline Storage</h2>
           <p className="text-[14.5px] text-[var(--muted)]">
-            To keep reading fast and reduce upstream load, Quran Foundation API responses may be
-            temporarily cached across our server, CDN, and browser Service Worker for strictly under
-            7 days (maximum 6 days from the original upstream fetch). Expired entries are deleted
-            and never served. Spoken translation audio streamed via EveryAyah.com is sent with{" "}
-            <code className="text-[13px]">Cache-Control: no-store</code> and is never stored in the
-            Service Worker, IndexedDB, or Cache Storage. The app does not store offline downloads of
-            Quran text or audio.
+            To keep reading fast and reduce upstream load, ordinary Quran Foundation API responses
+            may be temporarily cached across our server, CDN, and browser Service Worker for
+            strictly under 7 days (maximum 6 days from the original upstream fetch); expired entries
+            are deleted and never served. If you choose to download Quran text, translations,
+            tafsir, or word meanings for offline reading, they are stored locally via Quran
+            Foundation Content Sync and synced daily (at least every 7 days when reachable) to apply
+            updates and removals. On the Android app, optional user-requested offline Arabic
+            recitation and approved English/Urdu translation audio downloads are stored strictly in
+            app-private storage with no export and are excluded from Android cloud backups and
+            device transfers. You can delete all offline text and audio at any time from Settings
+            without affecting your bookmarks or notes. Online translation audio streams use{" "}
+            <code className="text-[13px]">Cache-Control: no-store</code>.
           </p>
         </section>
 

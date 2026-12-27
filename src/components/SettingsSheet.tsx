@@ -22,6 +22,7 @@ import {
 import { formatBytes, readDownloadedAudioList } from "@/lib/offline-audio-store";
 import { checkForAppUpdate, type AppUpdateCheckResult } from "@/lib/app-updater";
 import { getNativePlugin } from "@/lib/native-bridge";
+import type { PublicTranslationAudioSource } from "@/lib/translation-audio";
 import { getUiStrings } from "@/lib/i18n";
 import type { ApiVerseItem, DataProvider, LanguageCode } from "@/types/surah";
 
@@ -47,6 +48,7 @@ interface SettingsSheetProps {
   onOpenCredits: () => void;
   onClearProgressAndCache: () => void;
   catalog: ResourcesCatalog;
+  translationAudioSources?: PublicTranslationAudioSource[];
   sampleVerse?: ApiVerseItem;
   provider: DataProvider;
   environment?: "production" | "prelive";
@@ -72,6 +74,7 @@ export function SettingsSheet({
   onOpenCredits,
   onClearProgressAndCache,
   catalog,
+  translationAudioSources = [],
 }: SettingsSheetProps) {
   const { settings, updateSetting, resetSettings } = useSettings();
   const { bookmarks, lastRead, replaceAllBookmarks, replaceLastRead } = useBookmarks();
@@ -698,17 +701,17 @@ export function SettingsSheet({
                 dir={isUrdu ? "rtl" : "ltr"}
                 title={
                   isUrdu
-                    ? "آف لائن عربی تلاوت"
+                    ? "آف لائن آڈیو ڈاؤن لوڈز"
                     : lang === "roman"
-                    ? "Offline Arabi Tilawat"
-                    : "Offline Arabic recitations"
+                    ? "Offline Audio Downloads"
+                    : "Offline Audio Downloads"
                 }
                 subtitle={
                   audioDownloadSummary.count > 0
                     ? `${audioDownloadSummary.count} downloaded · ${formatBytes(
                         audioDownloadSummary.bytes
                       )}`
-                    : "Download surahs for Airplane Mode · Translation audio is online only"
+                    : "Download Arabic & translation audio privately inside the app"
                 }
                 onClick={() => setShowDownloads(true)}
               />
@@ -909,6 +912,7 @@ export function SettingsSheet({
         isOpen={showDownloads}
         onClose={() => setShowDownloads(false)}
         reciters={catalog.reciters}
+        translationAudioSources={translationAudioSources}
       />
     </>
   );

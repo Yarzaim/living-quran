@@ -17,11 +17,11 @@ export interface AndroidAppReleaseConfig {
 }
 
 export const ANDROID_APP_RELEASE: AndroidAppReleaseConfig = {
-  versionCode: 2,
-  versionName: "1.0.1",
-  apkUrl: "https://living-quran.zaimrajput007.workers.dev/releases/living-quran-1.0.1.apk",
-  sha256: "dbb37e0228fbbd8cb69a6f6d536a99a4c3413da685b19ed13b6faad555619357",
+  versionCode: 3,
+  versionName: "1.0.2",
+  apkUrl: "https://living-quran.zaimrajput007.workers.dev/releases/living-quran-1.0.2.apk",
+  sha256: "4d72bac152abd57fe96f9dd0e60d9076b0b9a60bc88492a44334caf105db7102",
   releaseNotes:
-    "Fixed online translation audio, added lock-screen media controls, Gallery saving & sharing, and in-app update checks.",
+    "Approved private offline English & Urdu translation downloads, fixed Android back button navigation, and instant translation-only playback with in-memory preloading.",
   publishedAt: "2026-12-27",
 };

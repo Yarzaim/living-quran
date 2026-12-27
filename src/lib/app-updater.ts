@@ -14,8 +14,8 @@ export interface AppUpdateCheckResult {
 
 export async function checkForAppUpdate(): Promise<AppUpdateCheckResult> {
   const native = getNativePlugin();
-  let installedVersionCode = 2;
-  let installedVersionName = "1.0.1";
+  let installedVersionCode = 3;
+  let installedVersionName = "1.0.2";
 
   if (native) {
     try {

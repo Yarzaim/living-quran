@@ -14,6 +14,7 @@ import { useJournal } from "@/context/JournalContext";
 import { useProgress } from "@/context/ProgressContext";
 import { useAudioRecitation } from "@/hooks/useAudioRecitation";
 import { apiUrl } from "@/lib/api-url";
+import { getNativePlugin } from "@/lib/native-bridge";
 import { readOfflineSurah } from "@/lib/offline-sync-db";
 import { getUiStrings } from "@/lib/i18n";
 import type { PublicTranslationAudioSource } from "@/lib/translation-audio";
@@ -725,6 +726,61 @@ export function LivingQuranApp({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isLoadingApi, hasLiveVerses]);
 
+  // Android hardware/gesture Back button navigation:
+  // 1. Close word popover or any open sheet first
+  // 2. Dismiss selected ayah action bar
+  // 3. Navigate back from Reader to Home
+  // 4. Exit app ONLY when already on Home with nothing open
+  const backStateRef = useRef({
+    selectedWordContext,
+    isAnySheetOpen,
+    selectedActionAyah,
+    activeScreen,
+    closeAllSheets,
+  });
+  backStateRef.current = {
+    selectedWordContext,
+    isAnySheetOpen,
+    selectedActionAyah,
+    activeScreen,
+    closeAllSheets,
+  };
+
+  useEffect(() => {
+    const native = getNativePlugin();
+    if (!native) return;
+    let handle: { remove: () => Promise<void> } | null = null;
+    void native
+      .addListener("backButton", () => {
+        const cur = backStateRef.current;
+        if (cur.selectedWordContext !== null) {
+          setSelectedWordContext(null);
+          return;
+        }
+        if (cur.isAnySheetOpen) {
+          cur.closeAllSheets();
+          return;
+        }
+        if (cur.selectedActionAyah !== null) {
+          setSelectedActionAyah(null);
+          return;
+        }
+        if (cur.activeScreen === "reader") {
+          setActiveScreen("home");
+          return;
+        }
+        void native.exitApp();
+      })
+      .then((h) => {
+        handle = h;
+      })
+      .catch(() => {});
+
+    return () => {
+      void handle?.remove();
+    };
+  }, []);
+
   const isBottomBarVisible =
     hasLiveVerses && !isAnySheetOpen && (audio.isSessionActive || Boolean(selectedActionVerse));
 
@@ -1066,6 +1122,7 @@ export function LivingQuranApp({
         <SettingsSheet
           isOpen={isSettingsOpen}
           onClose={() => setIsSettingsOpen(false)}
+          translationAudioSources={translationAudioSources}
           onOpenCredits={() => {
             setIsSettingsOpen(false);
             setIsCreditsOpen(true);

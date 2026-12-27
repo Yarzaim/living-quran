@@ -101,7 +101,8 @@ export function useAudioRecitation({
   onAyahChange,
 }: UseAudioRecitationOptions): AudioRecitationState {
   const audioRef = useRef<HTMLAudioElement | null>(null);
-  const preloadAudioRef = useRef<HTMLAudioElement | null>(null);
+  const preloadedBlobMapRef = useRef<Map<string, string>>(new Map());
+  const preloadInFlightRef = useRef<Set<string>>(new Set());
   const activeObjectUrlRef = useRef<string | null>(null);
   const loadedSourceKeyRef = useRef<string>("");
   const pendingSeekSecRef = useRef<number | null>(null);
@@ -309,32 +310,66 @@ export function useAudioRecitation({
     []
   );
 
+  const clearPreloadedBlobs = useCallback(() => {
+    for (const url of preloadedBlobMapRef.current.values()) {
+      URL.revokeObjectURL(url);
+    }
+    preloadedBlobMapRef.current.clear();
+    preloadInFlightRef.current.clear();
+  }, []);
+
+  const preloadTranslationInMemory = useCallback(
+    (lang: "en" | "ur", sId: number, ayahNum: number) => {
+      if (ayahNum < 1 || ayahNum > totalAyahsRef.current) return;
+      if (typeof navigator !== "undefined" && !navigator.onLine) return;
+      const url = getTranslationUrlForAyah(lang, sId, ayahNum);
+      if (!url) return;
+      const cacheKey = `${lang}:${sId}:${ayahNum}:${url}`;
+      if (
+        preloadedBlobMapRef.current.has(cacheKey) ||
+        preloadInFlightRef.current.has(cacheKey)
+      ) {
+        return;
+      }
+      preloadInFlightRef.current.add(cacheKey);
+      void fetch(url, { cache: "no-store" })
+        .then((res) => (res.ok ? res.blob() : null))
+        .then((blob) => {
+          preloadInFlightRef.current.delete(cacheKey);
+          if (!blob || surahIdRef.current !== sId) return;
+          // Keep at most 2 preloaded clips in RAM
+          if (preloadedBlobMapRef.current.size >= 2) {
+            const oldestKey = preloadedBlobMapRef.current.keys().next().value;
+            if (oldestKey) {
+              const oldUrl = preloadedBlobMapRef.current.get(oldestKey);
+              if (oldUrl) URL.revokeObjectURL(oldUrl);
+              preloadedBlobMapRef.current.delete(oldestKey);
+            }
+          }
+          preloadedBlobMapRef.current.set(cacheKey, URL.createObjectURL(blob));
+        })
+        .catch(() => {
+          preloadInFlightRef.current.delete(cacheKey);
+        });
+    },
+    [getTranslationUrlForAyah]
+  );
+
   const preloadNextClip = useCallback(
     (step: ActiveAudioStep, ayahNum: number) => {
       const mode = audioModeRef.current;
       const sId = surahIdRef.current;
       const total = totalAyahsRef.current;
-      let nextUrl: string | null = null;
 
       if (step === "arabic") {
-        if (mode === "arabic-en") nextUrl = getTranslationUrlForAyah("en", sId, ayahNum);
-        else if (mode === "arabic-ur") nextUrl = getTranslationUrlForAyah("ur", sId, ayahNum);
+        if (mode === "arabic-en") preloadTranslationInMemory("en", sId, ayahNum);
+        else if (mode === "arabic-ur") preloadTranslationInMemory("ur", sId, ayahNum);
       } else if (ayahNum < total) {
-        if (mode === "en") nextUrl = getTranslationUrlForAyah("en", sId, ayahNum + 1);
-        else if (mode === "ur") nextUrl = getTranslationUrlForAyah("ur", sId, ayahNum + 1);
-      }
-
-      if (!nextUrl) return;
-      if (!preloadAudioRef.current) {
-        preloadAudioRef.current = new Audio();
-        preloadAudioRef.current.preload = "auto";
-      }
-      if (preloadAudioRef.current.src !== nextUrl) {
-        preloadAudioRef.current.src = nextUrl;
-        preloadAudioRef.current.load();
+        if (mode === "en") preloadTranslationInMemory("en", sId, ayahNum + 1);
+        else if (mode === "ur") preloadTranslationInMemory("ur", sId, ayahNum + 1);
       }
     },
-    [getTranslationUrlForAyah]
+    [preloadTranslationInMemory]
   );
 
   const playStepRef = useRef<((ayahNumber: number, step: ActiveAudioStep, gen: number) => Promise<void>) | null>(null);
@@ -370,25 +405,35 @@ export function useAudioRecitation({
           rawUrl = audioUrlRef.current;
         }
       } else {
-        // Check private in-app translation audio ONLY if allowDownload === true
-        const voiceId = step === "en" ? enVoiceIdRef.current : urVoiceIdRef.current;
-        const voice = findActiveVoiceById(translationSourcesRef.current, step, voiceId);
-        const offlineTrUrl = voice
-          ? await resolveOfflineTranslationAyahAudioUrl(
-              voice.id,
-              Boolean(voice.allowDownload),
-              surahIdRef.current,
-              ayahNumber
-            )
-          : null;
-        if (generationRef.current !== gen) return;
-        if (offlineTrUrl) {
-          rawUrl = offlineTrUrl;
-        } else if (typeof navigator !== "undefined" && !navigator.onLine) {
-          completeAyahCycleRef.current?.(ayahNumber);
-          return;
+        // 1. Instant start from in-memory preloaded blob (zero network delay between ayahs)
+        const remoteUrl = getTranslationUrlForAyah(step, surahIdRef.current, ayahNumber);
+        const preloadKey = `${step}:${surahIdRef.current}:${ayahNumber}:${remoteUrl}`;
+        const preloadedBlobUrl = preloadedBlobMapRef.current.get(preloadKey);
+        if (preloadedBlobUrl) {
+          preloadedBlobMapRef.current.delete(preloadKey);
+          rawUrl = preloadedBlobUrl;
+          nextObjectUrl = preloadedBlobUrl;
         } else {
-          rawUrl = getTranslationUrlForAyah(step, surahIdRef.current, ayahNumber);
+          // 2. Check private in-app offline translation audio if allowDownload === true
+          const voiceId = step === "en" ? enVoiceIdRef.current : urVoiceIdRef.current;
+          const voice = findActiveVoiceById(translationSourcesRef.current, step, voiceId);
+          const offlineTrUrl = voice
+            ? await resolveOfflineTranslationAyahAudioUrl(
+                voice.id,
+                Boolean(voice.allowDownload),
+                surahIdRef.current,
+                ayahNumber
+              )
+            : null;
+          if (generationRef.current !== gen) return;
+          if (offlineTrUrl) {
+            rawUrl = offlineTrUrl;
+          } else if (typeof navigator !== "undefined" && !navigator.onLine) {
+            completeAyahCycleRef.current?.(ayahNumber);
+            return;
+          } else {
+            rawUrl = remoteUrl;
+          }
         }
       }
 
@@ -415,10 +460,12 @@ export function useAudioRecitation({
         if (nextObjectUrl) activeObjectUrlRef.current = nextObjectUrl;
         el.src = rawUrl;
         loadedSourceKeyRef.current = sourceKey;
-        pendingSeekSecRef.current = seekSec;
+        pendingSeekSecRef.current = step === "arabic" ? seekSec : null;
         el.playbackRate = playbackSpeedRef.current;
         el.volume = 1;
-        el.load();
+        if (step === "arabic") {
+          el.load();
+        }
       } else {
         if (nextObjectUrl) URL.revokeObjectURL(nextObjectUrl);
         if (el.readyState >= 1) {
@@ -831,6 +878,28 @@ export function useAudioRecitation({
     };
   }, [completeAyahCycle, ensureAudioElement, getTimestampForAyah, playStep]);
 
+  // Warm-preload the active translation ayah in RAM when in translation-only mode,
+  // and immediately switch active playback when user toggles audioMode while playing.
+  const prevAudioModeRef = useRef<AudioPlaybackMode>(audioMode);
+  useEffect(() => {
+    const prev = prevAudioModeRef.current;
+    prevAudioModeRef.current = audioMode;
+
+    if (audioMode === "en" || audioMode === "ur") {
+      preloadTranslationInMemory(audioMode, surahId, activeAyah);
+    }
+
+    if (prev !== audioMode && isPlaying) {
+      const gen = ++generationRef.current;
+      void playStep(activeAyahRef.current, initialStepForMode(audioMode), gen);
+    }
+  }, [audioMode, surahId, activeAyah, isPlaying, initialStepForMode, playStep, preloadTranslationInMemory]);
+
+  // Clear preloaded RAM blobs on Surah change or unmount
+  useEffect(() => {
+    clearPreloadedBlobs();
+  }, [surahId, clearPreloadedBlobs]);
+
   // Clean up on unmount
   useEffect(() => {
     return () => {
@@ -838,8 +907,9 @@ export function useAudioRecitation({
       clearBoundaryTimer();
       audioRef.current?.pause();
       revokeActiveObjectUrl();
+      clearPreloadedBlobs();
     };
-  }, [clearBoundaryTimer, revokeActiveObjectUrl]);
+  }, [clearBoundaryTimer, revokeActiveObjectUrl, clearPreloadedBlobs]);
 
   const playFromAyah = useCallback(
     (ayahNumber: number) => {

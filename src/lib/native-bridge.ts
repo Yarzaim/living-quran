@@ -34,9 +34,14 @@ export interface LivingQuranNativePluginInterface {
     expectedSha256: string;
     versionName: string;
   }): Promise<{ installed: boolean; sha256: string }>;
+  exitApp(): Promise<void>;
   addListener(
     eventName: "mediaAction",
     listenerFunc: (event: { action: NativeMediaAction }) => void
+  ): Promise<PluginListenerHandle>;
+  addListener(
+    eventName: "backButton",
+    listenerFunc: () => void
   ): Promise<PluginListenerHandle>;
   addListener(
     eventName: "apkDownloadProgress",

@@ -55,6 +55,23 @@ public class LivingQuranNativePlugin extends Plugin {
         }
     }
 
+    public static boolean dispatchBackButton() {
+        LivingQuranNativePlugin inst = activeInstance;
+        if (inst != null && inst.hasListeners("backButton")) {
+            inst.notifyListeners("backButton", new JSObject());
+            return true;
+        }
+        return false;
+    }
+
+    @PluginMethod
+    public void exitApp(PluginCall call) {
+        call.resolve();
+        if (getActivity() != null) {
+            getActivity().runOnUiThread(() -> getActivity().finish());
+        }
+    }
+
     @PluginMethod
     public void updateMediaSession(PluginCall call) {
         boolean isPlaying = Boolean.TRUE.equals(call.getBoolean("isPlaying", false));
