@@ -80,7 +80,12 @@ export function UnderstandSheet({
 }: UnderstandSheetProps) {
   const { getEntry, saveEntry, removeEntry } = useJournal();
   const isSurah93V1 = seerah.id === 93;
-  const [tab, setTab] = useState<UnderstandTab>(isSurah93V1 ? "tafsir" : "meaning");
+  // Hide unreviewed AI-authored summaries & passage digests on Surahs 1 and 2
+  // (keep src/data/seerah-1.json and src/data/seerah-2.json intact for scholar review).
+  const hideUnreviewedMeaning = seerah.id === 1 || seerah.id === 2;
+  const [tab, setTab] = useState<UnderstandTab>(
+    isSurah93V1 || hideUnreviewedMeaning ? "tafsir" : "meaning"
+  );
   const [surah93Lang, setSurah93Lang] = useState<"en" | "ur">(lang === "ur" ? "ur" : "en");
   const [openSectionIds, setOpenSectionIds] = useState<Record<string, boolean>>({});
   const [noteDraft, setNoteDraft] = useState("");
@@ -103,6 +108,8 @@ export function UnderstandSheet({
     if (seerah.id === 93) {
       setTab("tafsir");
       setSurah93Lang(lang === "ur" ? "ur" : "en");
+    } else if (seerah.id === 1 || seerah.id === 2) {
+      setTab("tafsir");
     }
   }, [isOpen, seerah.id, lang]);
 
@@ -334,20 +341,27 @@ export function UnderstandSheet({
           </>
         ) : (
           <>
-        {/* 3-Tab Switcher: Meaning | Tafsir | My note */}
+        {/* Tab Switcher: hide Meaning tab on Surahs 1 & 2 (unreviewed summaries kept on disk only) */}
         <SegmentedControl<UnderstandTab>
           ariaLabel={t.understandLabel}
-          value={tab}
+          value={hideUnreviewedMeaning && tab === "meaning" ? "tafsir" : tab}
           onChange={setTab}
-          options={[
-            { value: "meaning", label: t.understandTabMeaning, isUrdu },
-            { value: "tafsir", label: t.understandTabTafsir, isUrdu },
-            { value: "note", label: t.understandTabNote, isUrdu },
-          ]}
+          options={
+            hideUnreviewedMeaning
+              ? [
+                  { value: "tafsir", label: t.understandTabTafsir, isUrdu },
+                  { value: "note", label: t.understandTabNote, isUrdu },
+                ]
+              : [
+                  { value: "meaning", label: t.understandTabMeaning, isUrdu },
+                  { value: "tafsir", label: t.understandTabTafsir, isUrdu },
+                  { value: "note", label: t.understandTabNote, isUrdu },
+                ]
+          }
         />
 
-        {/* TAB 1: MEANING (Digest Context) */}
-        {tab === "meaning" && (
+        {/* TAB 1: MEANING (Digest Context — hidden on Surahs 1 & 2) */}
+        {!hideUnreviewedMeaning && tab === "meaning" && (
           <div dir={isUrdu ? "rtl" : "ltr"} className="space-y-5">
             {hasDigest && passageDigest ? (
               <>
