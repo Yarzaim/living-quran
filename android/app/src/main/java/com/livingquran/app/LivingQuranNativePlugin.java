@@ -97,6 +97,10 @@ public class LivingQuranNativePlugin extends Plugin {
 
     @PluginMethod
     public void stopMediaSession(PluginCall call) {
+        if (!MediaPlaybackService.isServiceRunning()) {
+            call.resolve();
+            return;
+        }
         Context ctx = getContext();
         Intent intent = new Intent(ctx, MediaPlaybackService.class);
         intent.setAction(MediaPlaybackService.ACTION_STOP);

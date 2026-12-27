@@ -553,8 +553,12 @@ export function LivingQuranApp({
     [activeSurahId, recordAyahVisit, seerah.title.en, updateLastRead]
   );
 
+  const audioPlayingRef = useRef<boolean>(false);
+
   const handleVisibleAyahChange = useCallback(
     (ayahNumber: number) => {
+      // Never let Reader scroll-tracking overwrite the active ayah while audio is playing
+      if (audioPlayingRef.current) return;
       setActiveAyah(ayahNumber);
       const ayahKey = `${activeSurahId}:${ayahNumber}`;
       recordAyahVisit(activeSurahId, ayahKey);
@@ -643,6 +647,10 @@ export function LivingQuranApp({
     repeatMode: settings.repeatMode,
     onAyahChange: handleSelectAyah,
   });
+
+  useEffect(() => {
+    audioPlayingRef.current = audio.isPlaying;
+  }, [audio.isPlaying]);
 
   // Start on-demand recitation after quick-listen jump from Home Hero card
   useEffect(() => {

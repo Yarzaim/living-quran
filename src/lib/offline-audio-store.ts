@@ -395,15 +395,23 @@ function makePrivateTranslationAyahPath(sourceId: string, surahId: number, ayahN
   return `offline-translation-audio/${sourceId}/${s}/${a}.mp3`;
 }
 
+export function hasOfflineTranslationSurah(
+  sourceId: string,
+  allowDownload: boolean,
+  surahId: number
+): boolean {
+  if (!allowDownload || !isNativeCapacitor()) return false;
+  const list = readDownloadedTranslationList();
+  return list.some((item) => item.key === `${sourceId}:${surahId}`);
+}
+
 export async function resolveOfflineTranslationAyahAudioUrl(
   sourceId: string,
   allowDownload: boolean,
   surahId: number,
   ayahNumber: number
 ): Promise<string | null> {
-  if (!allowDownload || !isNativeCapacitor()) return null;
-  const list = readDownloadedTranslationList();
-  if (!list.some((item) => item.key === `${sourceId}:${surahId}`)) return null;
+  if (!hasOfflineTranslationSurah(sourceId, allowDownload, surahId)) return null;
   try {
     const uriRes = await Filesystem.getUri({
       directory: Directory.Data,

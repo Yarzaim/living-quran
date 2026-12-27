@@ -9,19 +9,38 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
-import android.media.AudioAttributes;
-import android.media.AudioFocusRequest;
 import android.media.AudioManager;
 import android.os.Build;
 import android.os.IBinder;
+import android.os.PowerManager;
 import android.support.v4.media.MediaMetadataCompat;
 import android.support.v4.media.session.MediaSessionCompat;
 import android.support.v4.media.session.PlaybackStateCompat;
+import android.util.Log;
 import androidx.annotation.Nullable;
 import androidx.core.app.NotificationCompat;
 import androidx.media.app.NotificationCompat.MediaStyle;
 
+/**
+ * Foreground MediaPlaybackService for Living Quran.
+ *
+ * IMPORTANT: Audio playback runs inside Chromium WebView's <audio> elements,
+ * which natively manage Android AudioFocus via org.chromium.content.browser.AudioFocusDelegate
+ * (automatically pausing for phone calls, alarms, or other media apps and resuming on
+ * transient focus gain). This service intentionally does NOT call requestAudioFocus(),
+ * because requesting a second AUDIOFOCUS_GAIN client in the same process steals focus
+ * from WebView and causes immediate self-pausing / stutter loops.
+ *
+ * Responsibilities:
+ * 1. Maintain a foregroundServiceType="mediaPlayback" notification so Android 15/16
+ *    AudioHardening never mutes background playback.
+ * 2. Publish lock-screen / notification MediaSessionCompat controls (Play/Pause/Prev/Next).
+ * 3. Listen for ACTION_AUDIO_BECOMING_NOISY (headphone unplug / Bluetooth disconnect).
+ * 4. Hold a PARTIAL_WAKE_LOCK while playing so screen-off playback and JS ayah transitions
+ *    do not stall under Doze/CPU sleep.
+ */
 public class MediaPlaybackService extends Service {
+    private static final String TAG = "LQ-MediaService";
     public static final String CHANNEL_ID = "living_quran_media_v1";
     public static final int NOTIFICATION_ID = 9301;
 
@@ -37,11 +56,15 @@ public class MediaPlaybackService extends Service {
     public static final String EXTRA_ARTIST = "artist";
     public static final String EXTRA_ALBUM = "album";
 
+    private static volatile boolean serviceRunning = false;
+
+    public static boolean isServiceRunning() {
+        return serviceRunning;
+    }
+
     private MediaSessionCompat mediaSession;
-    private AudioManager audioManager;
-    private AudioFocusRequest audioFocusRequest;
+    private PowerManager.WakeLock wakeLock;
     private boolean noisyReceiverRegistered = false;
-    private boolean pausedByTransientFocusLoss = false;
     private boolean currentIsPlaying = false;
     private String currentTitle = "Living Quran";
     private String currentArtist = "Quran Recitation";
@@ -51,41 +74,23 @@ public class MediaPlaybackService extends Service {
         @Override
         public void onReceive(Context context, Intent intent) {
             if (AudioManager.ACTION_AUDIO_BECOMING_NOISY.equals(intent.getAction())) {
-                // Headphones unplugged or Bluetooth disconnected -> pause immediately
-                pausedByTransientFocusLoss = false;
+                Log.i(TAG, "ACTION_AUDIO_BECOMING_NOISY -> pausing playback");
                 LivingQuranNativePlugin.dispatchMediaAction("pause");
             }
-        }
-    };
-
-    private final AudioManager.OnAudioFocusChangeListener focusChangeListener = focusChange -> {
-        switch (focusChange) {
-            case AudioManager.AUDIOFOCUS_LOSS:
-                pausedByTransientFocusLoss = false;
-                LivingQuranNativePlugin.dispatchMediaAction("pause");
-                break;
-            case AudioManager.AUDIOFOCUS_LOSS_TRANSIENT:
-                if (currentIsPlaying) {
-                    pausedByTransientFocusLoss = true;
-                    LivingQuranNativePlugin.dispatchMediaAction("pause");
-                }
-                break;
-            case AudioManager.AUDIOFOCUS_GAIN:
-                if (pausedByTransientFocusLoss) {
-                    pausedByTransientFocusLoss = false;
-                    LivingQuranNativePlugin.dispatchMediaAction("play");
-                }
-                break;
-            default:
-                break;
         }
     };
 
     @Override
     public void onCreate() {
         super.onCreate();
-        audioManager = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
+        serviceRunning = true;
         createNotificationChannel();
+
+        PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
+        if (pm != null) {
+            wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "LivingQuran:AudioPlayback");
+            wakeLock.setReferenceCounted(false);
+        }
 
         mediaSession = new MediaSessionCompat(this, "LivingQuranSession");
         mediaSession.setCallback(new MediaSessionCompat.Callback() {
@@ -126,6 +131,26 @@ public class MediaPlaybackService extends Service {
         noisyReceiverRegistered = true;
     }
 
+    private void acquireWakeLock() {
+        if (wakeLock != null && !wakeLock.isHeld()) {
+            try {
+                // Safety cap of 2 hours per continuous play acquisition; refreshed on updates
+                wakeLock.acquire(2 * 60 * 60 * 1000L);
+            } catch (Exception e) {
+                Log.w(TAG, "Failed to acquire wakeLock: " + e.getMessage());
+            }
+        }
+    }
+
+    private void releaseWakeLock() {
+        if (wakeLock != null && wakeLock.isHeld()) {
+            try {
+                wakeLock.release();
+            } catch (Exception ignored) {
+            }
+        }
+    }
+
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
         if (intent == null) return START_NOT_STICKY;
@@ -143,7 +168,9 @@ public class MediaPlaybackService extends Service {
                 if (al != null && !al.isEmpty()) currentAlbum = al;
 
                 if (currentIsPlaying) {
-                    requestAudioFocus();
+                    acquireWakeLock();
+                } else {
+                    releaseWakeLock();
                 }
                 updateMediaSessionState();
                 Notification notification = buildNotification();
@@ -155,7 +182,6 @@ public class MediaPlaybackService extends Service {
                 break;
 
             case ACTION_PAUSE:
-                pausedByTransientFocusLoss = false;
                 LivingQuranNativePlugin.dispatchMediaAction("pause");
                 break;
 
@@ -168,7 +194,7 @@ public class MediaPlaybackService extends Service {
                 break;
 
             case ACTION_STOP:
-                abandonAudioFocus();
+                releaseWakeLock();
                 stopForeground(true);
                 stopSelf();
                 break;
@@ -177,37 +203,6 @@ public class MediaPlaybackService extends Service {
                 break;
         }
         return START_NOT_STICKY;
-    }
-
-    private void requestAudioFocus() {
-        if (audioManager == null) return;
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            AudioAttributes attrs = new AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_MEDIA)
-                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
-                    .build();
-            audioFocusRequest = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
-                    .setAudioAttributes(attrs)
-                    .setAcceptsDelayedFocusGain(true)
-                    .setOnAudioFocusChangeListener(focusChangeListener)
-                    .build();
-            audioManager.requestAudioFocus(audioFocusRequest);
-        } else {
-            audioManager.requestAudioFocus(
-                    focusChangeListener,
-                    AudioManager.STREAM_MUSIC,
-                    AudioManager.AUDIOFOCUS_GAIN
-            );
-        }
-    }
-
-    private void abandonAudioFocus() {
-        if (audioManager == null) return;
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && audioFocusRequest != null) {
-            audioManager.abandonAudioFocusRequest(audioFocusRequest);
-        } else {
-            audioManager.abandonAudioFocus(focusChangeListener);
-        }
     }
 
     private void updateMediaSessionState() {
@@ -311,8 +306,8 @@ public class MediaPlaybackService extends Service {
 
     @Override
     public void onDestroy() {
-        super.onDestroy();
-        abandonAudioFocus();
+        serviceRunning = false;
+        releaseWakeLock();
         if (noisyReceiverRegistered) {
             try {
                 unregisterReceiver(becomingNoisyReceiver);
@@ -325,6 +320,7 @@ public class MediaPlaybackService extends Service {
             mediaSession.release();
             mediaSession = null;
         }
+        super.onDestroy();
     }
 
     @Nullable
