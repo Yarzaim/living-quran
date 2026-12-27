@@ -66,15 +66,24 @@ export default function PrivacyPolicyPage() {
         <section className="space-y-2">
           <h2 className="text-lg font-semibold">3. Quran Content &amp; Audio Requests</h2>
           <p className="text-[14.5px] text-[var(--muted)]">
-            When you read a surah, search verses, or stream audio, the app sends requests to our
-            server routes (<code className="text-[13px]">/api/surah</code>,{" "}
+            When you read a surah, search verses, or download audio for offline use, the app sends
+            requests to our server routes (<code className="text-[13px]">/api/surah</code>,{" "}
             <code className="text-[13px]">/api/resources</code>,{" "}
             <code className="text-[13px]">/api/search</code>,{" "}
+            <code className="text-[13px]">/api/translation-audio-sources</code>,{" "}
             <code className="text-[13px]">/api/audio-proxy</code>), which fetch content from the
-            Quran Foundation Content API, QuranicAudio, and (when spoken English/Urdu translation
-            audio is selected) EveryAyah.com. Standard hosting access logs (such as IP address,
-            request path, and timestamp) may be recorded by our hosting provider (Cloudflare
-            Workers) in accordance with their standard infrastructure logging policies.
+            Quran Foundation Content API, QuranicAudio, and EveryAyah.com. Standard hosting access
+            logs (such as IP address, request path, and timestamp) may be recorded by our hosting
+            provider (Cloudflare Workers) in accordance with their standard infrastructure logging
+            policies.
+          </p>
+          <p className="text-[14.5px] text-[var(--muted)]">
+            When you stream audio directly during playback, your device connects directly to{" "}
+            <code className="text-[13px]">download.quranicaudio.com</code> (for Arabic recitations)
+            and <code className="text-[13px]">everyayah.com</code> (when spoken English or Urdu
+            translation audio is selected). Those audio hosts receive standard network request
+            information from your device (such as IP address, user agent, and the requested audio
+            file) under their own privacy practices.
           </p>
         </section>
 

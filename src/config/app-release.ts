@@ -17,11 +17,10 @@ export interface AndroidAppReleaseConfig {
 }
 
 export const ANDROID_APP_RELEASE: AndroidAppReleaseConfig = {
-  versionCode: 4,
-  versionName: "1.0.3",
-  apkUrl: "https://living-quran.zaimrajput007.workers.dev/releases/living-quran-1.0.3.apk",
-  sha256: "9c3f4699c45697be0c56086d8ad8b5e149fedccc5c5898d17a7a566731010ea6",
-  releaseNotes:
-    "Tafsir and context for Surah Ad-Duha. Unreviewed summaries hidden on Al-Fatihah and Al-Baqarah. Fixes.",
+  versionCode: 5,
+  versionName: "1.0.4",
+  apkUrl: "https://living-quran.zaimrajput007.workers.dev/releases/living-quran-1.0.4.apk",
+  sha256: "3e78aa3baa3e7a9d073e199c9fd83f52885ccdfe9d69c99170d1c894104eeca8",
+  releaseNotes: "Fixed audio stopping and buffering.",
   publishedAt: "2026-12-27",
 };
