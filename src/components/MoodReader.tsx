@@ -46,6 +46,7 @@ interface MoodReaderProps {
   onVisibleAyahChange: (ayahNumber: number) => void;
   onSelectWord: (ayahNumber: number, wordIndex: number, rect: WordAnchorRect) => void;
   onOpenSurahs: () => void;
+  onOpenSurah93Tafsir?: () => void;
   onToggleListen: () => void;
   onRetry: () => void;
   onLoadMore: () => void;
@@ -97,6 +98,7 @@ export function MoodReader({
   onVisibleAyahChange,
   onSelectWord,
   onOpenSurahs,
+  onOpenSurah93Tafsir,
   onToggleListen,
   onRetry,
   onLoadMore,
@@ -428,24 +430,40 @@ export function MoodReader({
           </div>
 
           {hasVerses && !isLoading && (
-            <div dir="ltr" className="pt-2 flex justify-center">
-              <SecondaryButton onClick={onToggleListen} className="rounded-full px-5">
-                {isAudioPlaying ? (
-                  <>
-                    <Pause className="w-4 h-4 fill-current text-[var(--accent)]" />
-                    <span className={isUrdu ? "font-urdu text-[13.5px] leading-[1.6]" : ""}>
-                      {t.pause}
-                    </span>
-                  </>
-                ) : (
-                  <>
-                    <Play className="w-4 h-4 fill-current text-[var(--accent)]" />
-                    <span className={isUrdu ? "font-urdu text-[13.5px] leading-[1.6]" : ""}>
-                      {t.listen}
-                    </span>
-                  </>
-                )}
-              </SecondaryButton>
+            <div className="pt-2 flex flex-col items-center gap-2">
+              <div dir="ltr" className="flex justify-center">
+                <SecondaryButton onClick={onToggleListen} className="rounded-full px-5">
+                  {isAudioPlaying ? (
+                    <>
+                      <Pause className="w-4 h-4 fill-current text-[var(--accent)]" />
+                      <span className={isUrdu ? "font-urdu text-[13.5px] leading-[1.6]" : ""}>
+                        {t.pause}
+                      </span>
+                    </>
+                  ) : (
+                    <>
+                      <Play className="w-4 h-4 fill-current text-[var(--accent)]" />
+                      <span className={isUrdu ? "font-urdu text-[13.5px] leading-[1.6]" : ""}>
+                        {t.listen}
+                      </span>
+                    </>
+                  )}
+                </SecondaryButton>
+              </div>
+
+              {seerah.id === 93 && onOpenSurah93Tafsir && (
+                <button
+                  type="button"
+                  onClick={onOpenSurah93Tafsir}
+                  className={
+                    isUrdu
+                      ? "urdu-nastaliq min-h-[36px] px-3 text-[13.5px] text-[var(--muted)] hover:text-[var(--text)] transition-colors"
+                      : "min-h-[36px] px-3 text-[13px] text-[var(--muted)] hover:text-[var(--text)] transition-colors"
+                  }
+                >
+                  {isUrdu ? "تفسیر و پس منظر ‹" : "Tafsir & Context ›"}
+                </button>
+              )}
             </div>
           )}
         </div>

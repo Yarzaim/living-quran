@@ -1,12 +1,16 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { Trash2 } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { ChevronDown, Trash2 } from "lucide-react";
 import { SheetShell } from "./SheetShell";
 import { SectionHeading, SegmentedControl } from "./ui/Primitives";
 import { useJournal } from "@/context/JournalContext";
 import { findPassageDigest } from "@/data/surahs";
 import { getUiStrings } from "@/lib/i18n";
+import {
+  buildSurah93EnglishSections,
+  buildSurah93UrduSections,
+} from "@/lib/surah93-tafsir";
 import type {
   ApiChapterInfo,
   ApiCredits,
@@ -27,6 +31,7 @@ interface UnderstandSheetProps {
   hasLiveData: boolean;
   chapterInfo: ApiChapterInfo | null;
   activeVerse?: ApiVerseItem;
+  verses?: ApiVerseItem[];
   credits: ApiCredits | null;
   onClose: () => void;
 }
@@ -69,11 +74,15 @@ export function UnderstandSheet({
   hasLiveData,
   chapterInfo,
   activeVerse,
+  verses = [],
   credits,
   onClose,
 }: UnderstandSheetProps) {
   const { getEntry, saveEntry, removeEntry } = useJournal();
-  const [tab, setTab] = useState<UnderstandTab>("meaning");
+  const isSurah93V1 = seerah.id === 93;
+  const [tab, setTab] = useState<UnderstandTab>(isSurah93V1 ? "tafsir" : "meaning");
+  const [surah93Lang, setSurah93Lang] = useState<"en" | "ur">(lang === "ur" ? "ur" : "en");
+  const [openSectionIds, setOpenSectionIds] = useState<Record<string, boolean>>({});
   const [noteDraft, setNoteDraft] = useState("");
   const [savedNotice, setSavedNotice] = useState(false);
   const saveTimerRef = useRef<number | null>(null);
@@ -86,6 +95,29 @@ export function UnderstandSheet({
 
   const surahTitle = isUrdu ? seerah.arabicName : seerah.title[lang];
   const sheetTitle = `${surahTitle} · ${ayahKey}`;
+
+  // Reset Surah 93 Version 1 accordion state (all sections start closed) & default tab on open
+  useEffect(() => {
+    if (!isOpen) return;
+    setOpenSectionIds({});
+    if (seerah.id === 93) {
+      setTab("tafsir");
+      setSurah93Lang(lang === "ur" ? "ur" : "en");
+    }
+  }, [isOpen, seerah.id, lang]);
+
+  const surah93En = useMemo(
+    () => (isSurah93V1 ? buildSurah93EnglishSections(verses) : { intro: [], sections: [] }),
+    [isSurah93V1, verses]
+  );
+  const surah93Ur = useMemo(
+    () => (isSurah93V1 ? buildSurah93UrduSections(verses) : []),
+    [isSurah93V1, verses]
+  );
+
+  const toggleSection = (id: string) => {
+    setOpenSectionIds((prev) => ({ ...prev, [id]: !prev[id] }));
+  };
 
   // Hydrate note draft when opening or switching ayah
   useEffect(() => {
@@ -165,6 +197,143 @@ export function UnderstandSheet({
       fullHeight
     >
       <div className="space-y-5">
+        {/* Surah 93 Version 1 (docs/seerah-plan.md): Hide unreviewed summaries & Ibn Ashur;
+            show verbatim Tafsir sections (all closed initially) + My note */}
+        {isSurah93V1 ? (
+          <>
+            <SegmentedControl<UnderstandTab>
+              ariaLabel={t.understandLabel}
+              value={tab === "note" ? "note" : "tafsir"}
+              onChange={setTab}
+              options={[
+                { value: "tafsir", label: t.understandTabTafsir, isUrdu },
+                { value: "note", label: t.understandTabNote, isUrdu },
+              ]}
+            />
+
+            {tab !== "note" && (
+              <div className="space-y-4">
+                {lang === "roman" && (
+                  <div className="space-y-2 rounded-xl border border-[var(--hairline)] bg-[var(--surface)] p-3">
+                    <p className="text-[12.5px] text-[var(--muted)]">
+                      No verified Roman Urdu tafsir source yet. Choose English or Urdu:
+                    </p>
+                    <SegmentedControl<"en" | "ur">
+                      ariaLabel="Tafsir language"
+                      value={surah93Lang}
+                      onChange={(next) => {
+                        setSurah93Lang(next);
+                        setOpenSectionIds({});
+                      }}
+                      options={[
+                        { value: "en", label: "English (Ibn Kathir)" },
+                        { value: "ur", label: "اردو (Bayan ul Quran)", isUrdu: true },
+                      ]}
+                    />
+                  </div>
+                )}
+
+                {(() => {
+                  const showUr = lang === "ur" || (lang === "roman" && surah93Lang === "ur");
+                  const bookName = showUr
+                    ? credits?.tafsir?.ur || "Bayan ul Quran"
+                    : credits?.tafsir?.en || "Tafsir Ibn Kathir (Abridged)";
+                  const sections = showUr ? surah93Ur : surah93En.sections;
+
+                  return (
+                    <div dir={showUr ? "rtl" : "ltr"} className="space-y-4">
+                      <p className="text-[12.5px] text-[var(--muted)]">
+                        {showUr ? `ماخذ: ${bookName}` : `Source: ${bookName}`}
+                      </p>
+
+                      {!showUr && surah93En.intro.length > 0 && (
+                        <div className="space-y-1 text-[13px] text-[var(--muted)]">
+                          {surah93En.intro.map((line, i) => (
+                            <p key={i}>{line}</p>
+                          ))}
+                        </div>
+                      )}
+
+                      {sections.length === 0 ? (
+                        <p className="text-[14px] text-[var(--muted)]">{t.comingSoon}</p>
+                      ) : (
+                        <div className="divide-y divide-[var(--hairline)] border-t border-b border-[var(--hairline)]">
+                          {sections.map((sec) => {
+                            const expanded = Boolean(openSectionIds[sec.id]);
+                            return (
+                              <div key={sec.id}>
+                                <button
+                                  type="button"
+                                  aria-expanded={expanded}
+                                  onClick={() => toggleSection(sec.id)}
+                                  className="w-full min-h-[52px] py-3 flex items-center justify-between gap-3 text-left"
+                                >
+                                  <span
+                                    className={
+                                      showUr
+                                        ? "urdu-nastaliq text-[15px] font-medium text-[var(--text)] flex-1 text-right"
+                                        : "text-[14px] font-medium leading-snug text-[var(--text)] flex-1"
+                                    }
+                                  >
+                                    {sec.heading}
+                                  </span>
+                                  <ChevronDown
+                                    className={`w-4 h-4 text-[var(--muted)] shrink-0 transition-transform ${
+                                      expanded ? "rotate-180" : ""
+                                    }`}
+                                  />
+                                </button>
+
+                                {expanded && (
+                                  <div className="pb-4 space-y-3">
+                                    {sec.unavailableNote ? (
+                                      <p
+                                        className={
+                                          showUr
+                                            ? "urdu-nastaliq text-[14.5px] text-[var(--muted)]"
+                                            : "text-[13.5px] text-[var(--muted)]"
+                                        }
+                                      >
+                                        {sec.unavailableNote}
+                                      </p>
+                                    ) : (
+                                      sec.paragraphs.map((para, pIdx) => (
+                                        <p
+                                          key={pIdx}
+                                          className={
+                                            showUr
+                                              ? "urdu-nastaliq text-[15px] text-[var(--text)]"
+                                              : "text-[14px] leading-[1.75] text-[var(--text)]"
+                                          }
+                                        >
+                                          {para}
+                                        </p>
+                                      ))
+                                    )}
+                                  </div>
+                                )}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+
+                      {provider === "quran-foundation" && hasLiveData && (
+                        <p
+                          dir="ltr"
+                          className="pt-2 text-[12px] text-[var(--muted)]"
+                        >
+                          {seerah.ui.providerAttribution}
+                        </p>
+                      )}
+                    </div>
+                  );
+                })()}
+              </div>
+            )}
+          </>
+        ) : (
+          <>
         {/* 3-Tab Switcher: Meaning | Tafsir | My note */}
         <SegmentedControl<UnderstandTab>
           ariaLabel={t.understandLabel}
@@ -312,6 +481,8 @@ export function UnderstandSheet({
               </p>
             )}
           </div>
+        )}
+          </>
         )}
 
         {/* TAB 3: MY NOTE (Auto-Saving Private Journal) */}

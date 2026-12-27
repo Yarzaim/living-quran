@@ -932,6 +932,11 @@ export function LivingQuranApp({
                     closeAllSheets();
                     setIsSurahSheetOpen(true);
                   }}
+                  onOpenSurah93Tafsir={() => {
+                    setSelectedActionAyah(null);
+                    setSelectedWordContext(null);
+                    setIsTafsirOpen(true);
+                  }}
                   onToggleListen={() => {
                     const startAyah =
                       lastRead && lastRead.surahId === activeSurahId
@@ -1112,6 +1117,7 @@ export function LivingQuranApp({
           hasLiveData={hasLiveVerses}
           chapterInfo={apiData?.chapterInfo ?? null}
           activeVerse={activeVerse}
+          verses={verses}
           credits={apiData?.credits ?? null}
           onClose={() => {
             setIsStoryOpen(false);
