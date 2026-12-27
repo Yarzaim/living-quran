@@ -20,6 +20,8 @@ import {
   type OfflineLanguagePack,
 } from "@/lib/offline-sync-db";
 import { formatBytes, readDownloadedAudioList } from "@/lib/offline-audio-store";
+import { checkForAppUpdate, type AppUpdateCheckResult } from "@/lib/app-updater";
+import { getNativePlugin } from "@/lib/native-bridge";
 import { getUiStrings } from "@/lib/i18n";
 import type { ApiVerseItem, DataProvider, LanguageCode } from "@/types/surah";
 
@@ -115,6 +117,11 @@ export function SettingsSheet({
     });
   }, [isOpen, showDownloads]);
   const [backupNotice, setBackupNotice] = useState<string | null>(null);
+  const [appUpdateInfo, setAppUpdateInfo] = useState<AppUpdateCheckResult | null>(null);
+  const [isCheckingAppUpdate, setIsCheckingAppUpdate] = useState(false);
+  const [isInstallingAppUpdate, setIsInstallingAppUpdate] = useState(false);
+  const [appUpdateProgress, setAppUpdateProgress] = useState<number | null>(null);
+  const [appUpdateMsg, setAppUpdateMsg] = useState<string | null>(null);
   const importInputRef = useRef<HTMLInputElement | null>(null);
 
   const lang = settings.lang;
@@ -144,7 +151,7 @@ export function SettingsSheet({
     return list.find((item) => item.id === id)?.name ?? fallback;
   };
 
-  const handleExportBackup = () => {
+  const handleExportBackup = async () => {
     try {
       const payload = {
         app: "living-quran",
@@ -154,22 +161,75 @@ export function SettingsSheet({
         journal: journalEntries,
         progress,
       };
-      const blob = new Blob([JSON.stringify(payload, null, 2)], {
-        type: "application/json",
-      });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `living-quran-backup-${new Date().toISOString().slice(0, 10)}.json`;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      URL.revokeObjectURL(url);
-      setBackupNotice(t.savedPrivately);
+      const jsonText = JSON.stringify(payload, null, 2);
+      const fileName = `living-quran-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      const native = getNativePlugin();
+      if (native) {
+        await native.saveBackupFile({ jsonText, fileName });
+        setBackupNotice("Backup saved to Downloads/Living Quran");
+      } else {
+        const blob = new Blob([jsonText], {
+          type: "application/json",
+        });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = fileName;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+        setBackupNotice(t.savedPrivately);
+      }
     } catch {
       setBackupNotice(t.retry);
     }
-    window.setTimeout(() => setBackupNotice(null), 3000);
+    window.setTimeout(() => setBackupNotice(null), 4000);
+  };
+
+  const handleCheckAppUpdate = async () => {
+    setIsCheckingAppUpdate(true);
+    setAppUpdateMsg(null);
+    try {
+      const res = await checkForAppUpdate();
+      setAppUpdateInfo(res);
+      if (!res.hasUpdate) {
+        setAppUpdateMsg(`Up to date (v${res.installedVersionName})`);
+      } else if (res.latest) {
+        setAppUpdateMsg(`Version ${res.latest.versionName} is available`);
+      }
+    } catch {
+      setAppUpdateMsg("Could not check for updates right now.");
+    } finally {
+      setIsCheckingAppUpdate(false);
+    }
+  };
+
+  const handleInstallAppUpdate = async () => {
+    const native = getNativePlugin();
+    const latest = appUpdateInfo?.latest;
+    if (!native || !latest || !appUpdateInfo?.canInstall) return;
+    setIsInstallingAppUpdate(true);
+    setAppUpdateProgress(1);
+    setAppUpdateMsg(null);
+    let handle: { remove: () => Promise<void> } | null = null;
+    try {
+      handle = await native.addListener("apkDownloadProgress", ({ percent }) => {
+        setAppUpdateProgress(percent);
+      });
+      await native.downloadVerifyAndInstallApk({
+        apkUrl: latest.apkUrl,
+        expectedSha256: latest.sha256,
+        versionName: latest.versionName,
+      });
+      setAppUpdateMsg("Checksum verified · Opening Android installer...");
+    } catch (err) {
+      setAppUpdateMsg(err instanceof Error ? err.message : "Update failed.");
+    } finally {
+      await handle?.remove().catch(() => {});
+      setIsInstallingAppUpdate(false);
+      setAppUpdateProgress(null);
+    }
   };
 
   const handleImportBackup = async (file: File) => {
@@ -741,6 +801,49 @@ export function SettingsSheet({
                   trailing={<RotateCcw className="w-4 h-4 text-[var(--muted)]" />}
                   onClick={() => setConfirmReset(true)}
                 />
+              )}
+
+              <ListRow
+                dir={isUrdu ? "rtl" : "ltr"}
+                title={isCheckingAppUpdate ? "Checking for app updates..." : "Check for updates"}
+                subtitle={
+                  appUpdateMsg ??
+                  (appUpdateInfo
+                    ? `Installed v${appUpdateInfo.installedVersionName}`
+                    : "Check for a newer version of Living Quran")
+                }
+                showChevron={false}
+                trailing={
+                  <RefreshCw
+                    className={`w-4 h-4 text-[var(--muted)] ${
+                      isCheckingAppUpdate ? "animate-spin" : ""
+                    }`}
+                  />
+                }
+                onClick={() => void handleCheckAppUpdate()}
+              />
+
+              {appUpdateInfo?.hasUpdate && appUpdateInfo.canInstall && (
+                <div className="py-3 space-y-2">
+                  {appUpdateInfo.latest?.releaseNotes && (
+                    <p className="text-[12px] text-[var(--muted)]">
+                      {appUpdateInfo.latest.releaseNotes}
+                    </p>
+                  )}
+                  <button
+                    type="button"
+                    disabled={isInstallingAppUpdate}
+                    onClick={() => void handleInstallAppUpdate()}
+                    className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 rounded-xl bg-[var(--accent)] px-4 text-[13.5px] font-semibold text-[var(--accent-ink)] disabled:opacity-50"
+                  >
+                    <Download className="w-4 h-4" />
+                    <span>
+                      {isInstallingAppUpdate
+                        ? `Downloading & verifying... ${appUpdateProgress ?? 0}%`
+                        : `Download & install v${appUpdateInfo.latest?.versionName}`}
+                    </span>
+                  </button>
+                </div>
               )}
 
               <ListRow

@@ -27,6 +27,8 @@ import {
   SectionHeading,
 } from "./ui/Primitives";
 import { apiUrl } from "@/lib/api-url";
+import { checkForAppUpdate, type AppUpdateCheckResult } from "@/lib/app-updater";
+import { getNativePlugin } from "@/lib/native-bridge";
 import { readOfflineSingleVerse } from "@/lib/offline-sync-db";
 import { getUiStrings } from "@/lib/i18n";
 import type { ApiVerseItem, LocalizedText, SurahApiResponse } from "@/types/surah";
@@ -119,6 +121,25 @@ export function HomeView({
   const [activeMoment, setActiveMoment] = useState<MomentItem | null>(null);
   const [momentVerse, setMomentVerse] = useState<ApiVerseItem | null>(null);
   const [momentLoading, setMomentLoading] = useState(false);
+
+  // Quiet Android app-update banner (shown only when a newer signed release exists)
+  const [updateBanner, setUpdateBanner] = useState<AppUpdateCheckResult | null>(null);
+  const [updateBannerDismissed, setUpdateBannerDismissed] = useState(false);
+
+  useEffect(() => {
+    if (!getNativePlugin()) return;
+    let cancelled = false;
+    checkForAppUpdate()
+      .then((res) => {
+        if (!cancelled && res.hasUpdate && res.canInstall) {
+          setUpdateBanner(res);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const lang = settings.lang;
   const t = getUiStrings(lang);
@@ -300,6 +321,32 @@ export function HomeView({
 
       {/* Single Calm Scroll (No Tabs) */}
       <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar px-4 pb-10 space-y-6">
+        {updateBanner?.hasUpdate && updateBanner.latest && !updateBannerDismissed && (
+          <div
+            dir="ltr"
+            className="flex items-center justify-between gap-2 rounded-2xl border border-[var(--accent-border)] bg-[var(--surface)] px-3.5 py-2.5 text-[12.5px]"
+          >
+            <button
+              type="button"
+              onClick={onOpenSettings}
+              className="flex-1 text-left text-[var(--text)] truncate"
+            >
+              <span className="font-medium text-[var(--accent)]">
+                Update available (v{updateBanner.latest.versionName})
+              </span>
+              <span className="text-[var(--muted)]"> · Tap to install</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setUpdateBannerDismissed(true)}
+              aria-label="Dismiss update banner"
+              className="px-1.5 text-[var(--muted)] hover:text-[var(--text)]"
+            >
+              ×
+            </button>
+          </div>
+        )}
+
         {/* 2. Continue / Start Reading Card */}
         <section
           dir={isUrdu ? "rtl" : "ltr"}

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { AlertCircle, Check, Download, Loader2, Minus, Pause, Play, Plus } from "lucide-react";
+import { AlertCircle, Check, Download, Loader2, Minus, Pause, Play, Plus, Share2 } from "lucide-react";
 import { SheetShell } from "./SheetShell";
 import { PrimaryButton, SegmentedControl } from "./ui/Primitives";
 import { useSettings } from "@/context/SettingsContext";
@@ -30,6 +30,7 @@ import {
   type PublicTranslationAudioSource,
 } from "@/lib/translation-audio";
 import { apiUrl } from "@/lib/api-url";
+import { blobToBase64, getNativePlugin } from "@/lib/native-bridge";
 import { getUiStrings } from "@/lib/i18n";
 import type {
   ApiAudioData,
@@ -104,6 +105,11 @@ export function ShareCardSheet({
   const [exportProgress, setExportProgress] = useState(0);
   const [exportError, setExportError] = useState<string | null>(null);
   const [exportSuccess, setExportSuccess] = useState(false);
+  const [savedMedia, setSavedMedia] = useState<{
+    contentUri: string;
+    mimeType: string;
+    displayName: string;
+  } | null>(null);
 
   // Audio preview playback state
   const [isPreviewPlaying, setIsPreviewPlaying] = useState(false);
@@ -278,6 +284,7 @@ export function ShareCardSheet({
     setIsExporting(true);
     setExportError(null);
     setExportSuccess(false);
+    setSavedMedia(null);
     try {
       const result = await exportShareCardImage({
         slides,
@@ -293,14 +300,31 @@ export function ShareCardSheet({
         hasLiveQfData: provider === "quran-foundation" && hasLiveData,
       });
 
-      const url = URL.createObjectURL(result.blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `living-quran-${seerah.id}-${firstAyahNum}.png`;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      window.setTimeout(() => URL.revokeObjectURL(url), 5000);
+      const fileName = `living-quran-${seerah.id}-${firstAyahNum}.png`;
+      const native = getNativePlugin();
+      if (native) {
+        const base64 = await blobToBase64(result.blob);
+        const saved = await native.saveToGallery({
+          base64,
+          mimeType: "image/png",
+          fileName,
+          album: "Living Quran",
+        });
+        setSavedMedia({
+          contentUri: saved.contentUri,
+          mimeType: "image/png",
+          displayName: saved.displayName,
+        });
+      } else {
+        const url = URL.createObjectURL(result.blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = fileName;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        window.setTimeout(() => URL.revokeObjectURL(url), 5000);
+      }
       setExportSuccess(true);
     } catch (err) {
       if (err instanceof Error && err.message === "TOO_LONG") {
@@ -321,6 +345,7 @@ export function ShareCardSheet({
     setExportProgress(0);
     setExportError(null);
     setExportSuccess(false);
+    setSavedMedia(null);
     const controller = new AbortController();
     abortRef.current = controller;
 
@@ -358,14 +383,32 @@ export function ShareCardSheet({
         signal: controller.signal,
       });
 
-      const url = URL.createObjectURL(result.blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `living-quran-${seerah.id}-${firstAyahNum}.${result.extension}`;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      window.setTimeout(() => URL.revokeObjectURL(url), 5000);
+      const fileName = `living-quran-${seerah.id}-${firstAyahNum}.${result.extension}`;
+      const mimeType = result.mimeType || (result.extension === "mp4" ? "video/mp4" : "video/webm");
+      const native = getNativePlugin();
+      if (native) {
+        const base64 = await blobToBase64(result.blob);
+        const saved = await native.saveToGallery({
+          base64,
+          mimeType,
+          fileName,
+          album: "Living Quran",
+        });
+        setSavedMedia({
+          contentUri: saved.contentUri,
+          mimeType,
+          displayName: saved.displayName,
+        });
+      } else {
+        const url = URL.createObjectURL(result.blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = fileName;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        window.setTimeout(() => URL.revokeObjectURL(url), 5000);
+      }
       setExportSuccess(true);
     } catch (err) {
       if (err instanceof Error && err.name !== "AbortError") {
@@ -753,38 +796,67 @@ export function ShareCardSheet({
           </p>
         )}
 
-        {/* Primary Export Button */}
-        <PrimaryButton
-          disabled={isExporting || isTooLong || (mode === "audio" && !canExportAudio)}
-          onClick={() => {
-            if (mode === "text") void handleExportImage();
-            else void handleExportAudio();
-          }}
-          className="w-full"
-        >
-          {isExporting ? (
-            <>
-              <Loader2 className="w-4 h-4 animate-spin" />
-              <span className="tabular-nums">
-                {mode === "audio" ? `${exportProgress}%` : "..."}
-              </span>
-            </>
-          ) : exportSuccess ? (
-            <>
-              <Check className="w-4 h-4" />
-              <span>{t.done}</span>
-            </>
-          ) : (
-            <>
-              <Download className="w-4 h-4" />
-              <span>
-                {mode === "text"
-                  ? t.saveShareCard
-                  : `${t.exportAudioClip} (~${clipDurationSec}s)`}
-              </span>
-            </>
+        {/* Primary Export Button + Native Gallery Share Button */}
+        <div className="space-y-2">
+          {savedMedia && (
+            <p className="text-center text-[12px] text-[var(--accent)]">
+              Saved to Gallery · Living Quran
+            </p>
           )}
-        </PrimaryButton>
+          <div dir="ltr" className="flex items-center gap-2">
+            <PrimaryButton
+              disabled={isExporting || isTooLong || (mode === "audio" && !canExportAudio)}
+              onClick={() => {
+                if (mode === "text") void handleExportImage();
+                else void handleExportAudio();
+              }}
+              className="flex-1"
+            >
+              {isExporting ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <span className="tabular-nums">
+                    {mode === "audio" ? `${exportProgress}%` : "..."}
+                  </span>
+                </>
+              ) : exportSuccess ? (
+                <>
+                  <Check className="w-4 h-4" />
+                  <span>{savedMedia ? "Saved" : t.done}</span>
+                </>
+              ) : (
+                <>
+                  <Download className="w-4 h-4" />
+                  <span>
+                    {mode === "text"
+                      ? t.saveShareCard
+                      : `${t.exportAudioClip} (~${clipDurationSec}s)`}
+                  </span>
+                </>
+              )}
+            </PrimaryButton>
+
+            {savedMedia && (
+              <button
+                type="button"
+                onClick={() => {
+                  const native = getNativePlugin();
+                  if (native) {
+                    void native.shareMedia({
+                      contentUri: savedMedia.contentUri,
+                      mimeType: savedMedia.mimeType,
+                      title: `${seerah.title.en} (${rangeLabel})`,
+                    });
+                  }
+                }}
+                className="min-h-[48px] inline-flex items-center justify-center gap-1.5 rounded-2xl border border-[var(--accent-border)] bg-[var(--accent-soft)] px-4 text-[14px] font-semibold text-[var(--text)]"
+              >
+                <Share2 className="w-4 h-4 text-[var(--accent)]" />
+                <span>Share</span>
+              </button>
+            )}
+          </div>
+        </div>
       </div>
     </SheetShell>
   );

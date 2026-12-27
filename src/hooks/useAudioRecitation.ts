@@ -9,7 +9,11 @@ import {
   type PublicTranslationAudioSource,
 } from "@/lib/translation-audio";
 import { apiUrl } from "@/lib/api-url";
-import { resolveOfflineArabicAudioUrl } from "@/lib/offline-audio-store";
+import { getNativePlugin } from "@/lib/native-bridge";
+import {
+  resolveOfflineArabicAudioUrl,
+  resolveOfflineTranslationAyahAudioUrl,
+} from "@/lib/offline-audio-store";
 import type { AyahTimestamp } from "@/types/surah";
 
 export type SleepTimerMode = "off" | "15m" | "30m" | "45m" | "end_of_surah";
@@ -366,12 +370,26 @@ export function useAudioRecitation({
           rawUrl = audioUrlRef.current;
         }
       } else {
-        // Translation audio is strictly online-only
-        if (typeof navigator !== "undefined" && !navigator.onLine) {
+        // Check private in-app translation audio ONLY if allowDownload === true
+        const voiceId = step === "en" ? enVoiceIdRef.current : urVoiceIdRef.current;
+        const voice = findActiveVoiceById(translationSourcesRef.current, step, voiceId);
+        const offlineTrUrl = voice
+          ? await resolveOfflineTranslationAyahAudioUrl(
+              voice.id,
+              Boolean(voice.allowDownload),
+              surahIdRef.current,
+              ayahNumber
+            )
+          : null;
+        if (generationRef.current !== gen) return;
+        if (offlineTrUrl) {
+          rawUrl = offlineTrUrl;
+        } else if (typeof navigator !== "undefined" && !navigator.onLine) {
           completeAyahCycleRef.current?.(ayahNumber);
           return;
+        } else {
+          rawUrl = getTranslationUrlForAyah(step, surahIdRef.current, ayahNumber);
         }
-        rawUrl = getTranslationUrlForAyah(step, surahIdRef.current, ayahNumber);
       }
 
       if (!rawUrl) {
@@ -420,26 +438,62 @@ export function useAudioRecitation({
 
       try {
         await el.play();
-        if (generationRef.current === gen) {
-          setIsPlaying(true);
-          if (step === "arabic") {
-            scheduleArabicBoundaryGuard(ayahNumber, gen, () => {
-              if (!audioRef.current) return;
-              if (audioModeRef.current === "arabic-en" || audioModeRef.current === "arabic-ur") {
-                audioRef.current.pause();
-                const nextStep: ActiveAudioStep =
-                  audioModeRef.current === "arabic-en" ? "en" : "ur";
-                const nextGen = ++generationRef.current;
-                void playStepRef.current?.(ayahNumber, nextStep, nextGen);
-              } else {
-                completeAyahCycleRef.current?.(ayahNumber);
-              }
-            });
-          }
-        }
       } catch {
-        if (generationRef.current === gen) {
-          setIsPlaying(false);
+        // On Android WebView, a freshly assigned remote MP3 may reject play() before buffering;
+        // wait briefly for canplay and retry once if this generation is still active.
+        if (generationRef.current !== gen) return;
+        try {
+          await new Promise<void>((resolve, reject) => {
+            const onCanPlay = () => {
+              cleanup();
+              resolve();
+            };
+            const onErr = () => {
+              cleanup();
+              reject(new Error("Audio load error"));
+            };
+            const timer = window.setTimeout(() => {
+              cleanup();
+              reject(new Error("Audio load timeout"));
+            }, 6000);
+            const cleanup = () => {
+              window.clearTimeout(timer);
+              el.removeEventListener("canplay", onCanPlay);
+              el.removeEventListener("error", onErr);
+            };
+            if (el.readyState >= 2) {
+              cleanup();
+              resolve();
+              return;
+            }
+            el.addEventListener("canplay", onCanPlay, { once: true });
+            el.addEventListener("error", onErr, { once: true });
+          });
+          if (generationRef.current !== gen) return;
+          await el.play();
+        } catch {
+          if (generationRef.current === gen) {
+            setIsPlaying(false);
+          }
+          return;
+        }
+      }
+
+      if (generationRef.current === gen) {
+        setIsPlaying(true);
+        if (step === "arabic") {
+          scheduleArabicBoundaryGuard(ayahNumber, gen, () => {
+            if (!audioRef.current) return;
+            if (audioModeRef.current === "arabic-en" || audioModeRef.current === "arabic-ur") {
+              audioRef.current.pause();
+              const nextStep: ActiveAudioStep =
+                audioModeRef.current === "arabic-en" ? "en" : "ur";
+              const nextGen = ++generationRef.current;
+              void playStepRef.current?.(ayahNumber, nextStep, nextGen);
+            } else {
+              completeAyahCycleRef.current?.(ayahNumber);
+            }
+          });
         }
       }
     },
@@ -918,6 +972,68 @@ export function useAudioRecitation({
     },
     [getTimestampForAyah]
   );
+
+  // Native Android MediaSession Foreground Service + AudioFocus + Headphone-unplug bridge
+  useEffect(() => {
+    const native = getNativePlugin();
+    if (!native) return;
+
+    if (!isSessionActive) {
+      void native.stopMediaSession().catch(() => {});
+      return;
+    }
+
+    const activeArtist =
+      activeStep === "en"
+        ? findActiveVoiceById(translationAudioSources, "en", enAudioVoiceId)?.label ??
+          "English Translation"
+        : activeStep === "ur"
+        ? findActiveVoiceById(translationAudioSources, "ur", urAudioVoiceId)?.label ??
+          "Urdu Translation"
+        : reciterName || "Quran Recitation";
+
+    void native
+      .updateMediaSession({
+        isPlaying,
+        title: `${surahTitle || `Surah ${surahId}`} · Ayah ${activeAyah}`,
+        artist: activeArtist,
+        album: "Living Quran",
+      })
+      .catch(() => {});
+  }, [
+    isSessionActive,
+    isPlaying,
+    activeAyah,
+    activeStep,
+    surahId,
+    surahTitle,
+    reciterName,
+    enAudioVoiceId,
+    urAudioVoiceId,
+    translationAudioSources,
+  ]);
+
+  useEffect(() => {
+    const native = getNativePlugin();
+    if (!native) return;
+    let handle: { remove: () => Promise<void> } | null = null;
+    void native
+      .addListener("mediaAction", ({ action }) => {
+        if (action === "play") togglePlay();
+        else if (action === "pause") pause();
+        else if (action === "next") nextAyah();
+        else if (action === "previous") prevAyah();
+        else if (action === "stop") dismiss();
+      })
+      .then((h) => {
+        handle = h;
+      })
+      .catch(() => {});
+
+    return () => {
+      void handle?.remove();
+    };
+  }, [togglePlay, pause, nextAyah, prevAyah, dismiss]);
 
   // Lock-screen & notification Media Session controls (synced across Arabic <-> EN/UR steps)
   useEffect(() => {

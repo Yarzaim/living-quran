@@ -115,6 +115,9 @@ export function LivingQuranApp({
   const [translationAudioSources, setTranslationAudioSources] = useState<
     PublicTranslationAudioSource[]
   >(initialTranslationAudioSources);
+  const [translationSourcesLoaded, setTranslationSourcesLoaded] = useState<boolean>(
+    initialTranslationAudioSources.length > 0
+  );
   const [audioFallbackNotice, setAudioFallbackNotice] = useState<string | null>(null);
 
   const seerah = useMemo(() => getSeerahForSurah(activeSurahId), [activeSurahId]);
@@ -124,8 +127,9 @@ export function LivingQuranApp({
 
   // If the user's selected translation audio source was disabled or declined,
   // fall back cleanly to Arabic-only audio and show a short localized notice.
+  // IMPORTANT: wait until live sources have loaded so Capacitor startup never wipes audioMode.
   useEffect(() => {
-    if (!hydrated) return;
+    if (!hydrated || !translationSourcesLoaded) return;
     const mode = settings.audioMode;
     const usesEn = mode === "arabic-en" || mode === "en";
     const usesUr = mode === "arabic-ur" || mode === "ur";
@@ -147,6 +151,7 @@ export function LivingQuranApp({
     settings.urAudioVoiceId,
     translationAudioSources,
     t.translationAudioFallbackNotice,
+    translationSourcesLoaded,
     updateSetting,
   ]);
 
@@ -212,6 +217,7 @@ export function LivingQuranApp({
       .then((json: { sources?: PublicTranslationAudioSource[] } | null) => {
         if (cancelled || !json || !Array.isArray(json.sources)) return;
         setTranslationAudioSources(json.sources);
+        setTranslationSourcesLoaded(true);
       })
       .catch(() => {
         // Keep current list if offline
@@ -242,6 +248,7 @@ export function LivingQuranApp({
           if (cancelled || !json) return;
           if (Array.isArray(json.translationAudioSources)) {
             setTranslationAudioSources(json.translationAudioSources);
+            setTranslationSourcesLoaded(true);
           }
           const allTafsirs = json.tafsirs ?? [];
           const normalizedReciters: ResourceOption[] = (json.reciters ?? []).map((r) => ({

@@ -23,8 +23,10 @@ export interface TranslationAudioSourceConfig {
   subfolder: string;
   bitrate: string;
   status: TranslationAudioStatus;
+  permissionStatus: TranslationAudioStatus;
   enabled: boolean;
   allowInShare: boolean;
+  allowDownload: boolean;
 }
 
 export const TRANSLATION_AUDIO_SOURCES: TranslationAudioSourceConfig[] = [
@@ -40,8 +42,10 @@ export const TRANSLATION_AUDIO_SOURCES: TranslationAudioSourceConfig[] = [
     subfolder: "English/Sahih_Intnl_Ibrahim_Walk_192kbps",
     bitrate: "192kbps",
     status: "pending",
+    permissionStatus: "pending",
     enabled: true,
     allowInShare: true,
+    allowDownload: false,
   },
   {
     id: "ur-shamshad-khan",
@@ -55,8 +59,10 @@ export const TRANSLATION_AUDIO_SOURCES: TranslationAudioSourceConfig[] = [
     subfolder: "translations/urdu_shamshad_ali_khan_46kbps",
     bitrate: "46kbps",
     status: "pending",
+    permissionStatus: "pending",
     enabled: true,
     allowInShare: true,
+    allowDownload: false,
   },
   {
     id: "ur-farhat-hashmi",
@@ -70,8 +76,10 @@ export const TRANSLATION_AUDIO_SOURCES: TranslationAudioSourceConfig[] = [
     subfolder: "translations/urdu_farhat_hashmi",
     bitrate: "32kbps",
     status: "pending",
+    permissionStatus: "pending",
     enabled: true,
     allowInShare: true,
+    allowDownload: false,
   },
 ];
 
@@ -86,11 +94,13 @@ export interface PublicTranslationAudioSource {
   sourceHost: string;
   subfolder: string;
   bitrate: string;
+  permissionStatus: TranslationAudioStatus;
   allowInShare: boolean;
+  allowDownload: boolean;
 }
 
 export function isTranslationSourceActive(src: TranslationAudioSourceConfig): boolean {
-  return src.enabled && src.status !== "declined";
+  return src.enabled && src.status !== "declined" && src.permissionStatus !== "declined";
 }
 
 export function getActiveTranslationAudioSources(): PublicTranslationAudioSource[] {
@@ -105,7 +115,9 @@ export function getActiveTranslationAudioSources(): PublicTranslationAudioSource
     sourceHost: s.sourceHost,
     subfolder: s.subfolder,
     bitrate: s.bitrate,
+    permissionStatus: s.permissionStatus,
     allowInShare: s.allowInShare,
+    allowDownload: s.allowDownload,
   }));
 }
 

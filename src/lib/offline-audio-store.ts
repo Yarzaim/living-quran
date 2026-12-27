@@ -351,3 +351,140 @@ export function formatBytes(bytes: number): string {
   }
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
+
+// ============================================================================
+// Private In-App Translation Audio Downloads (ONLY when source.allowDownload === true)
+// Stored in app-private Directory.Data/offline-translation-audio/... (no export, no backup)
+// ============================================================================
+
+const TR_AUDIO_META_KEY = "living_quran_tr_audio_downloads_v1";
+
+export interface DownloadedTranslationSurah {
+  key: string; // `${sourceId}:${surahId}`
+  sourceId: string;
+  surahId: number;
+  ayahCount: number;
+  byteSize: number;
+  downloadedAt: number;
+}
+
+export function readDownloadedTranslationList(): DownloadedTranslationSurah[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = window.localStorage.getItem(TR_AUDIO_META_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as DownloadedTranslationSurah[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeDownloadedTranslationList(list: DownloadedTranslationSurah[]): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(TR_AUDIO_META_KEY, JSON.stringify(list));
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+function makePrivateTranslationAyahPath(sourceId: string, surahId: number, ayahNumber: number): string {
+  const s = String(surahId).padStart(3, "0");
+  const a = String(ayahNumber).padStart(3, "0");
+  return `offline-translation-audio/${sourceId}/${s}/${a}.mp3`;
+}
+
+export async function resolveOfflineTranslationAyahAudioUrl(
+  sourceId: string,
+  allowDownload: boolean,
+  surahId: number,
+  ayahNumber: number
+): Promise<string | null> {
+  if (!allowDownload || !isNativeCapacitor()) return null;
+  const list = readDownloadedTranslationList();
+  if (!list.some((item) => item.key === `${sourceId}:${surahId}`)) return null;
+  try {
+    const uriRes = await Filesystem.getUri({
+      directory: Directory.Data,
+      path: makePrivateTranslationAyahPath(sourceId, surahId, ayahNumber),
+    });
+    return uriRes?.uri ? Capacitor.convertFileSrc(uriRes.uri) : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function downloadOfflineTranslationSurahAudio(options: {
+  source: { id: string; sourceHost: string; subfolder: string; allowDownload: boolean };
+  surahId: number;
+  ayahCount: number;
+  signal?: AbortSignal;
+  onProgress?: (percent: number) => void;
+}): Promise<DownloadedTranslationSurah> {
+  const { source, surahId, ayahCount, signal, onProgress } = options;
+  if (!source.allowDownload) {
+    throw new Error("Offline download is not enabled for this translation audio source.");
+  }
+  if (!isNativeCapacitor()) {
+    throw new Error("Private offline translation downloads are only available in the Android app.");
+  }
+
+  let totalBytes = 0;
+  const sPad = String(surahId).padStart(3, "0");
+  for (let ayah = 1; ayah <= ayahCount; ayah += 1) {
+    if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
+    const aPad = String(ayah).padStart(3, "0");
+    const upstream = `https://${source.sourceHost}/data/${source.subfolder}/${sPad}${aPad}.mp3`;
+    const res = await fetch(apiUrl(`/api/audio-proxy?url=${encodeURIComponent(upstream)}`), {
+      cache: "no-store",
+      signal,
+    });
+    if (!res.ok) throw new Error(`Failed downloading ayah ${surahId}:${ayah}`);
+    const bytes = new Uint8Array(await res.arrayBuffer());
+    totalBytes += bytes.byteLength;
+    await Filesystem.writeFile({
+      path: makePrivateTranslationAyahPath(source.id, surahId, ayah),
+      data: uint8ArrayToBase64(bytes),
+      directory: Directory.Data,
+      recursive: true,
+    });
+    if (onProgress) onProgress(Math.round((ayah / ayahCount) * 100));
+  }
+
+  const key = `${source.id}:${surahId}`;
+  const record: DownloadedTranslationSurah = {
+    key,
+    sourceId: source.id,
+    surahId,
+    ayahCount,
+    byteSize: totalBytes,
+    downloadedAt: Date.now(),
+  };
+  const next = readDownloadedTranslationList().filter((item) => item.key !== key);
+  next.push(record);
+  writeDownloadedTranslationList(next);
+  return record;
+}
+
+export async function deleteOfflineTranslationSurahAudio(
+  sourceId: string,
+  surahId: number
+): Promise<void> {
+  const sPad = String(surahId).padStart(3, "0");
+  if (isNativeCapacitor()) {
+    try {
+      await Filesystem.rmdir({
+        directory: Directory.Data,
+        path: `offline-translation-audio/${sourceId}/${sPad}`,
+        recursive: true,
+      });
+    } catch {
+      // Ignore if absent
+    }
+  }
+  const key = `${sourceId}:${surahId}`;
+  writeDownloadedTranslationList(
+    readDownloadedTranslationList().filter((item) => item.key !== key)
+  );
+}

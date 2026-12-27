@@ -13,11 +13,15 @@
 /.wrangler/
 .dev.vars
 
-# android / capacitor local build artifacts
+# android / capacitor local build artifacts & release signing secrets
 /android/local.properties
+/android/keystore.properties
 /android/.gradle/
 /android/build/
 /android/app/build/
+*.jks
+*.keystore
+/public/releases/*.apk
 
 # production
 /build
